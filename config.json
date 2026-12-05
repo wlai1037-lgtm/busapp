@@ -1,0 +1,8 @@
+{
+  "alert_within_minutes": 20,
+  "start_hour": 18,
+  "start_minute": 0,
+  "duration_minutes": 45,
+  "weekdays_only": true,
+  "routes": []
+}
