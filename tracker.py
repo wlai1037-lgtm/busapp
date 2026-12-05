@@ -14,7 +14,7 @@ def load_config():
         return json.load(f)
 
 
-def parse_eta_list(etas: list, bound: str):
+def parse_eta_rows(etas: list, bound: str, company: str):
     valid = []
     now = datetime.now(timezone.utc)
     for row in etas:
@@ -23,43 +23,54 @@ def parse_eta_list(etas: list, bound: str):
         eta_dt = datetime.fromisoformat(row["eta"])
         diff_mins = (eta_dt - now).total_seconds() / 60.0
         if diff_mins >= -0.5:
-            valid.append((
-                max(0, round(diff_mins)),
-                eta_dt.astimezone().strftime("%H:%M"),
-                row.get("rmk_tc") or ""
-            ))
-    valid.sort(key=lambda x: x[0])
-    return valid[:3]
+            valid.append({
+                "company": company,
+                "mins_left": max(0, round(diff_mins)),
+                "clock": eta_dt.astimezone().strftime("%H:%M"),
+                "remark": row.get("rmk_tc") or ""
+            })
+    return valid
 
 
-def get_kmb_etas(item: dict):
-    route = item["route"]
-    bound = item["bound"]
-    service_type = str(item.get("service_type", "1"))
-    stop_id = item.get("stop_id")
-
+def fetch_single_source_etas(src: dict):
+    company = src.get("company", "KMB").upper()
+    route = src["route"]
+    bound = src["bound"]
+    stop_id = src.get("stop_id")
     if not stop_id:
-        dir_word = "outbound" if bound == "O" else "inbound"
-        stops_url = f"https://data.etabus.gov.hk/v1/transport/kmb/route-stop/{route}/{dir_word}/{service_type}"
-        stops_res = requests.get(stops_url, timeout=10).json().get("data", [])
-        target = next((s for s in stops_res if int(s["seq"]) == int(item["stop_seq"])), None)
-        if not target:
-            return []
-        stop_id = target["stop"]
+        return []
 
-    eta_url = f"https://data.etabus.gov.hk/v1/transport/kmb/eta/{stop_id}/{route}/{service_type}"
-    etas = requests.get(eta_url, timeout=10).json().get("data", [])
-    return parse_eta_list(etas, bound)
+    if company == "KMB":
+        service_type = str(src.get("service_type", "1"))
+        url = f"https://data.etabus.gov.hk/v1/transport/kmb/eta/{stop_id}/{route}/{service_type}"
+    else:
+        url = f"https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/{stop_id}/{route}"
+
+    etas = requests.get(url, timeout=10).json().get("data", [])
+    return parse_eta_rows(etas, bound, company)
 
 
-def get_ctb_etas(item: dict):
-    route = item["route"]
-    bound = item["bound"]
-    stop_id = item["stop_id"]
+def get_merged_etas(item: dict):
+    """同時支援新版 sources 陣列（聯營合併）與舊版單一公司格式"""
+    sources = item.get("sources")
+    if not sources:
+        sources = [{
+            "company": item.get("company", "KMB"),
+            "route": item["route"],
+            "bound": item["bound"],
+            "service_type": item.get("service_type", "1"),
+            "stop_id": item.get("stop_id")
+        }]
 
-    eta_url = f"https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/{stop_id}/{route}"
-    etas = requests.get(eta_url, timeout=10).json().get("data", [])
-    return parse_eta_list(etas, bound)
+    combined = []
+    for src in sources:
+        try:
+            combined.extend(fetch_single_source_etas(src))
+        except Exception as e:
+            print(f"來源查詢略過 ({src.get('company')} {src.get('route')}): {e}")
+
+    combined.sort(key=lambda x: x["mins_left"])
+    return combined[:3]
 
 
 def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool):
@@ -82,7 +93,7 @@ def main():
     cfg = load_config()
     routes = cfg.get("routes", [])
     if not routes:
-        print("候選路線清單為空，結束執行。")
+        print("清單 B 候選路線為空，結束執行。")
         return
 
     alert_within = int(cfg.get("alert_within_minutes", 20))
@@ -92,38 +103,37 @@ def main():
     max_checks = max(1, int((duration_minutes * 60) / interval_sec))
     notified_buses = set()
 
-    print(f"開始監控共 {len(routes)} 條路線，門檻 {alert_within} 分鐘，預計運行 {duration_minutes} 分鐘")
+    print(f"開始監控共 {len(routes)} 個項目，門檻 {alert_within} 分鐘，預計運行 {duration_minutes} 分鐘")
 
     for i in range(max_checks):
         for item in routes:
-            company = item.get("company", "KMB").upper()
-            comp_label = "九巴" if company == "KMB" else "城巴"
             route = item["route"]
             stop_name = item.get("stop_name", "")
             dest_name = item.get("dest_name", "")
 
             try:
-                eta_list = get_kmb_etas(item) if company == "KMB" else get_ctb_etas(item)
+                eta_list = get_merged_etas(item)
                 if eta_list:
-                    summary = " / ".join([f"{m}分({t})" for m, t, _ in eta_list])
-                    print(f"[{i+1}/{max_checks}] {comp_label} {route} ({stop_name}) 未來3班：{summary}")
+                    summary = " / ".join([f"{'九巴' if e['company']=='KMB' else '城巴'}{e['mins_left']}分({e['clock']})" for e in eta_list])
+                    print(f"[{i+1}/{max_checks}] {route} ({stop_name}) 未來3班：{summary}")
 
-                    for mins_left, arrival_clock, remark in eta_list:
-                        if mins_left <= alert_within:
-                            notice_id = f"{company}-{route}-{arrival_clock.replace(':', '')}"
+                    for e in eta_list:
+                        if e["mins_left"] <= alert_within:
+                            comp_label = "九巴" if e["company"] == "KMB" else "城巴"
+                            notice_id = f"{e['company']}-{route}-{e['clock'].replace(':', '')}"
                             is_first = notice_id not in notified_buses
                             notified_buses.add(notice_id)
 
-                            title = f"🚌 [{comp_label}] {route} 號：還有 {mins_left} 分鐘到達"
-                            remark_str = f"（{remark}）" if remark else ""
+                            title = f"🚌 [{comp_label}] {route} 號：還有 {e['mins_left']} 分鐘到達"
+                            remark_str = f"（{e['remark']}）" if e["remark"] else ""
                             dest_str = f"往{dest_name}｜" if dest_name else ""
-                            body = f"預計 {arrival_clock} 到達｜{dest_str}{stop_name}{remark_str}"
+                            body = f"預計 {e['clock']} 到達｜{dest_str}{stop_name}{remark_str}"
                             send_bark_update(title, body, notice_id, is_first)
-                            break  # 針對該路線優先追蹤最近一班符合條件的車
+                            break
                 else:
-                    print(f"[{i+1}/{max_checks}] {comp_label} {route} ({stop_name})：暫無即將到站班次")
+                    print(f"[{i+1}/{max_checks}] {route} ({stop_name})：暫無即將到站班次")
             except Exception as e:
-                print(f"[{i+1}/{max_checks}] {comp_label} {route} 查詢錯誤：{e}")
+                print(f"[{i+1}/{max_checks}] {route} 查詢錯誤：{e}")
 
         if i < max_checks - 1:
             time.sleep(interval_sec)
