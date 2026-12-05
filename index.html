@@ -204,7 +204,8 @@
 
   async function loadExistingAutoConfig(repo, token) {
     try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, { headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
+      const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, {
+        headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -230,7 +231,8 @@
     if (stopNameCache[cacheKey]) return stopNameCache[cacheKey];
     try {
       const url = company === 'KMB'
-        ? `https://data.etabus.gov.hk/v1/transport/kmb/stop/${stopId}` : `https://rt.data.gov.hk/v2/transport/citybus/stop/${stopId}`;
+        ? `https://data.etabus.gov.hk/v1/transport/kmb/stop/${stopId}`
+        : `https://rt.data.gov.hk/v2/transport/citybus/stop/${stopId}`;
       const res = await fetch(url);
       const json = await res.json();
       const name = json.data?.name_tc || stopId;
@@ -246,8 +248,14 @@
   }
 
   async function searchUnifiedRoute(panel) {
-    const route = document.getElementById(`routeInput_${panel}`).value.trim().toUpperCase(); if (!route) return;  const boundSelect = document.getElementById(`boundSelect_${panel}`);
-    const stopSelect = document.getElementById(`stopSelect_${panel}`); boundSelect.innerHTML = '<option value="">同時搜尋九巴／城巴路線中...</option>'; stopSelect.innerHTML = '<option value="">等待方向...</option>'; document.getElementById(`next3_${panel}`).innerHTML = '<span class="hint">查詢中...</span>';
+    const route = document.getElementById(`routeInput_${panel}`).value.trim().toUpperCase();
+    if (!route) return;
+
+    const boundSelect = document.getElementById(`boundSelect_${panel}`);
+    const stopSelect = document.getElementById(`stopSelect_${panel}`);
+    boundSelect.innerHTML = '<option value="">同時搜尋九巴／城巴路線中...</option>';
+    stopSelect.innerHTML = '<option value="">等待方向...</option>';
+    document.getElementById(`next3_${panel}`).innerHTML = '<span class="hint">查詢中...</span>';
 
     try {
       if (!kmbAllRoutesCache) {
@@ -259,4 +267,467 @@
       const kmbMatches = kmbAllRoutesCache.filter(r => r.route === route);
       let ctbData = null;
       try {
-        const cRes = await fetch(`
+        const cRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${route}`);
+        const cJson = await cRes.json();
+        if (cJson.data && cJson.data.route) ctbData = cJson.data;
+      } catch (e) {}
+
+      const directionOptions = [];
+
+      kmbMatches.forEach(m => {
+        const sources = [{ company: 'KMB', route: m.route, bound: m.bound, service_type: m.service_type }];
+        if (ctbData) {
+          const kDest = normalizeStopName(m.dest_tc);
+          if (normalizeStopName(ctbData.dest_tc) === kDest || normalizeStopName(ctbData.dest_tc).includes(kDest) || kDest.includes(normalizeStopName(ctbData.dest_tc))) {
+            sources.push({ company: 'CTB', route: ctbData.route, bound: 'O', service_type: '1' });
+            ctbData._usedO = true;
+          } else if (normalizeStopName(ctbData.orig_tc) === kDest || normalizeStopName(ctbData.orig_tc).includes(kDest) || kDest.includes(normalizeStopName(ctbData.orig_tc))) {
+            sources.push({ company: 'CTB', route: ctbData.route, bound: 'I', service_type: '1' });
+            ctbData._usedI = true;
+          }
+        }
+        const compTag = sources.length > 1 ? '九巴＋城巴聯營' : '九巴';
+        directionOptions.push({
+          route, orig_name: m.orig_tc, dest_name: m.dest_tc,
+          label: `往 ${m.dest_tc}（由 ${m.orig_tc} 開出｜${compTag}${m.service_type !== '1' ? ' 特別班' + m.service_type : ''}）`,
+          sources
+        });
+      });
+
+      if (ctbData) {
+        if (!ctbData._usedO) {
+          directionOptions.push({
+            route, orig_name: ctbData.orig_tc, dest_name: ctbData.dest_tc,
+            label: `往 ${ctbData.dest_tc}（由 ${ctbData.orig_tc} 開出｜城巴）`,
+            sources: [{ company: 'CTB', route: ctbData.route, bound: 'O', service_type: '1' }]
+          });
+        }
+        if (!ctbData._usedI && ctbData.orig_tc !== ctbData.dest_tc) {
+          directionOptions.push({
+            route, orig_name: ctbData.dest_tc, dest_name: ctbData.orig_tc,
+            label: `往 ${ctbData.orig_tc}（由 ${ctbData.dest_tc} 開出｜城巴）`,
+            sources: [{ company: 'CTB', route: ctbData.route, bound: 'I', service_type: '1' }]
+          });
+        }
+      }
+
+      if (!directionOptions.length) {
+        boundSelect.innerHTML = '<option value="">找不到此巴士路線</option>';
+        stopSelect.innerHTML = '<option value="">無站點資料</option>';
+        document.getElementById(`next3_${panel}`).innerHTML = '<span class="hint">查無此路線資料</span>';
+        return;
+      }
+
+      boundSelect.innerHTML = '';
+      directionOptions.forEach(optData => {
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify(optData);
+        opt.textContent = optData.label;
+        boundSelect.appendChild(opt);
+      });
+
+      await loadUnifiedStops(panel);
+    } catch (e) {
+      showBox(panel, '讀取路線失敗：' + e.message, false);
+    }
+  }
+
+  async function fetchCompanyStopsWithNames(src) {
+    const dirWord = src.bound === 'O' ? 'outbound' : 'inbound';
+    const url = src.company === 'KMB'
+      ? `https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${src.route}/${dirWord}/${src.service_type}`
+      : `https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${src.route}/${dirWord}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    const rawStops = json.data || [];
+
+    return Promise.all(rawStops.map(async s => {
+      const name = await getStopName(src.company, s.stop);
+      return { seq: Number(s.seq), stop_id: s.stop, name, normName: normalizeStopName(name) };
+    }));
+  }
+
+  async function loadUnifiedStops(panel) {
+    const val = document.getElementById(`boundSelect_${panel}`).value;
+    if (!val) return;
+    const dirObj = JSON.parse(val);
+    const stopSelect = document.getElementById(`stopSelect_${panel}`);
+    stopSelect.innerHTML = '<option value="">正在讀取車站列表...</option>';
+
+    try {
+      const primarySrc = dirObj.sources[0];
+      const primaryStops = await fetchCompanyStopsWithNames(primarySrc);
+      let secondaryStops = dirObj.sources.length > 1 ? await fetchCompanyStopsWithNames(dirObj.sources[1]) : [];
+
+      if (!primaryStops.length) {
+        stopSelect.innerHTML = '<option value="">此方向無站點資料</option>';
+        return;
+      }
+
+      stopSelect.innerHTML = '';
+      primaryStops.forEach((st, idx) => {
+        const itemSources = [{ ...primarySrc, stop_seq: st.seq, stop_id: st.stop_id }];
+        if (dirObj.sources.length > 1 && secondaryStops.length > 0) {
+          let match = secondaryStops.find(s2 => s2.normName === st.normName)
+            || secondaryStops.find(s2 => (s2.normName.length >= 2 && st.normName.includes(s2.normName)) || (st.normName.length >= 2 && s2.normName.includes(st.normName)))
+            || secondaryStops[idx];
+          if (match) itemSources.push({ ...dirObj.sources[1], stop_seq: match.seq, stop_id: match.stop_id });
+        }
+
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify({ route: dirObj.route, dest_name: dirObj.dest_name, stop_name: st.name, sources: itemSources });
+        opt.textContent = `${st.seq}. ${st.name}`;
+        stopSelect.appendChild(opt);
+      });
+
+      await previewNext3(panel);
+    } catch (e) {
+      stopSelect.innerHTML = '<option value="">讀取站點失敗，請重試</option>';
+    }
+  }
+
+  async function fetchSingleSourceEtas(src) {
+    const url = src.company === 'KMB'
+      ? `https://data.etabus.gov.hk/v1/transport/kmb/eta/${src.stop_id}/${src.route}/${src.service_type}`
+      : `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${src.stop_id}/${src.route}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    const now = Date.now();
+    const valid = [];
+
+    for (const r of (json.data || [])) {
+      if (r.dir !== src.bound || !r.eta) continue;
+      const etaMs = Date.parse(r.eta);
+      if (isNaN(etaMs)) continue;
+      const diffMins = (etaMs - now) / 60000;
+      if (diffMins >= -0.5) {
+        const d = new Date(etaMs);
+        valid.push({
+          company: src.company,
+          minsLeft: Math.max(0, Math.round(diffMins)),
+          clock: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+          remark: r.rmk_tc || ''
+        });
+      }
+    }
+    return valid;
+  }
+
+  async function fetchMergedNext3(routeItem) {
+    const sources = routeItem.sources || [{ company: routeItem.company || 'KMB', route: routeItem.route, bound: routeItem.bound, service_type: routeItem.service_type || '1', stop_id: routeItem.stop_id }];
+    const results = await Promise.all(sources.map(src => fetchSingleSourceEtas(src).catch(() => [])));
+    return results.flat().sort((a, b) => a.minsLeft - b.minsLeft).slice(0, 3);
+  }
+
+  async function previewNext3(panel) {
+    const stopVal = document.getElementById(`stopSelect_${panel}`).value;
+    const box = document.getElementById(`next3_${panel}`);
+    if (!stopVal) return;
+
+    box.innerHTML = '<span class="hint">查詢接下來 3 班班次中...</span>';
+    try {
+      const list = await fetchMergedNext3(JSON.parse(stopVal));
+      if (!list.length) {
+        box.innerHTML = '<span class="hint">目前暫無即將到站的班次資料。</span>';
+        return;
+      }
+      box.innerHTML = list.map((b, idx) => `
+        <div class="eta-row">
+          <div>
+            <span style="font-size:0.8rem; color:#64748b;">第 ${idx + 1} 班</span>
+            <span class="badge ${b.company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${b.company === 'KMB' ? '九巴' : '城巴'}</span>
+            <span class="eta-mins">還有 ${b.minsLeft} 分鐘</span>
+            ${b.remark ? `<span class="hint">(${b.remark})</span>` : ''}
+          </div>
+          <div class="eta-clock">預計 ${b.clock} 到達</div>
+        </div>
+      `).join('');
+    } catch (e) {
+      box.innerHTML = '<span class="hint">查詢班次失敗，請按刷新重試。</span>';
+    }
+  }
+
+  function addRouteToPanel(panel) {
+    const stopVal = document.getElementById(`stopSelect_${panel}`).value;
+    if (!stopVal) return showBox(panel, '請先選擇方向與上車站點', false);
+
+    const item = JSON.parse(stopVal);
+    const exists = panelRoutes[panel].some(r => {
+      const rStop = r.sources ? r.sources[0].stop_id : r.stop_id;
+      const rBound = r.sources ? r.sources[0].bound : r.bound;
+      return r.route === item.route && rBound === item.sources[0].bound && rStop === item.sources[0].stop_id;
+    });
+    if (exists) return showBox(panel, `此路線與站點已在清單 ${panel} 中`, false);
+
+    panelRoutes[panel].push(item);
+    localStorage.setItem(`panel_routes_${panel}`, JSON.stringify(panelRoutes[panel]));
+    renderPanelList(panel);
+    showBox(panel, `✅ 已加入清單 ${panel}：${item.route} 號（${item.stop_name}）`, true);
+  }
+
+  function removeRouteFromPanel(panel, idx) {
+    panelRoutes[panel].splice(idx, 1);
+    localStorage.setItem(`panel_routes_${panel}`, JSON.stringify(panelRoutes[panel]));
+    renderPanelList(panel);
+  }
+
+  function renderPanelList(panel) {
+    const list = panelRoutes[panel];
+    document.getElementById(`count_${panel}`).textContent = list.length;
+    const el = document.getElementById(`list_${panel}`);
+    if (!list.length) {
+      el.innerHTML = panel === 'A'
+        ? '<div class="hint">尚未加入路線（若未加入，按開始監控會直接追蹤上方所選站點）。</div>'
+        : '<div class="hint">尚未加入背景監控路線，請先在清單 B 上方選好路線與停車站後按加入。</div>';
+      return;
+    }
+
+    el.innerHTML = list.map((r, idx) => {
+      const srcs = r.sources || [{ company: r.company || 'KMB' }];
+      const badgeHtml = srcs.length > 1
+        ? '<span class="badge badge-joint">九巴＋城巴</span>'
+        : `<span class="badge ${srcs[0].company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${srcs[0].company === 'KMB' ? '九巴' : '城巴'}</span>`;
+      return `
+        <div class="route-item">
+          <div>
+            <div>${badgeHtml}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
+            <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
+          </div>
+          <button type="button" class="del-btn" onclick="removeRouteFromPanel('${panel}', ${idx})">移除</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function triggerLiveCloud() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showBox('A', '請先在下方填入 GitHub Repo 與 Token，才能在鎖屏後由雲端持續更新', false);
+
+    const fallbackVal = document.getElementById('stopSelect_A').value;
+    const targets = panelRoutes.A.length > 0 ? panelRoutes.A : (fallbackVal ? [JSON.parse(fallbackVal)] : []);
+    if (!targets.length) return showBox('A', '請先選擇要監控的路線與停車站', false);
+
+    localStorage.setItem('gh_repo', repo);
+    localStorage.setItem('gh_token', token);
+
+    const alertMins = String(Number(document.getElementById('alertMins').value) || 20);
+    const liveDur = String(Number(document.getElementById('liveDuration').value) || 30);
+
+    try {
+      document.getElementById('liveCloudBtn').disabled = true;
+      showBox('A', '正在啟動清單 A 鎖屏雲端監控...', true);
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          ref: 'main',
+          inputs: {
+            routes_json: JSON.stringify(targets),
+            alert_within_minutes: alertMins,
+            duration_minutes: liveDur
+          }
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || '觸發失敗，請確認已更新 bus_tracker.yml 且 Token 具備 Actions 與 Workflows 權限');
+      }
+      showBox('A', `🚀 清單 A 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n現在可以安心鎖屏，約 15–30 秒後鎖定畫面會開始每 30 秒自動更新倒數。`, true);
+    } catch (e) {
+      showBox('A', e.message, false);
+    } finally {
+      document.getElementById('liveCloudBtn').disabled = false;
+    }
+  }
+
+  function toUtf8Base64(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+  }
+
+  async function updateGitHubFile(repo, token, path, contentStr, message) {
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    let sha = undefined;
+    const getRes = await fetch(apiUrl, { headers });
+    if (getRes.ok) sha = (await getRes.json()).sha;
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ message, content: toUtf8Base64(contentStr), sha })
+    });
+    if (!putRes.ok) {
+      const err = await putRes.json();
+      throw new Error(`${path} 更新失敗：${err.message}`);
+    }
+  }
+
+  async function saveAutoToGitHub() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
+    if (!panelRoutes.B.length) return showBox('B', '請先在清單 B 選擇路線與停車站並按加入', false);
+
+    localStorage.setItem('gh_repo', repo);
+    localStorage.setItem('gh_token', token);
+
+    const [hh, mm] = document.getElementById('startTime').value.split(':').map(Number);
+    const duration = Number(document.getElementById('duration').value);
+    const alertMins = Number(document.getElementById('alertMins').value);
+    const weekdaysOnly = document.getElementById('weekdaysOnly').value === 'true';
+
+    let utcHour = (hh - 8 + 24) % 24;
+    const dayField = weekdaysOnly ? '1-5' : '*';
+    const cronExpr = `${mm} ${utcHour} * * ${dayField}`;
+
+    const configObj = {
+      alert_within_minutes: alertMins,
+      start_hour: hh,
+      start_minute: mm,
+      duration_minutes: duration,
+      weekdays_only: weekdaysOnly,
+      routes: panelRoutes.B
+    };
+
+    const workflowYaml = `name: KMB & CTB Bus ETA Tracker
+
+on:
+  schedule:
+    - cron: '${cronExpr}'
+  workflow_dispatch:
+    inputs:
+      routes_json:
+        description: '清單 A 臨時路線 JSON'
+        required: false
+        default: ''
+      alert_within_minutes:
+        description: '倒數門檻（分鐘）'
+        required: false
+        default: ''
+      duration_minutes:
+        description: '持續監控（分鐘）'
+        required: false
+        default: ''
+
+jobs:
+  track-bus:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${Math.max(duration + 15, 75)}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Bus Tracker
+        env:
+          TZ: Asia/Hong_Kong
+          BARK_KEY: \${{ secrets.BARK_KEY }}
+          OVERRIDE_ROUTES_JSON: \${{ inputs.routes_json }}
+          OVERRIDE_ALERT_MINS: \${{ inputs.alert_within_minutes }}
+          OVERRIDE_DURATION_MINS: \${{ inputs.duration_minutes }}
+        run: python -u tracker.py
+`;
+
+    try {
+      document.getElementById('saveBtn').disabled = true;
+      showBox('B', '正在同步清單 B 路線與每天自動排程到雲端...', true);
+      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${panelRoutes.B.length} list-B routes`);
+      await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update schedule: ${hh}:${String(mm).padStart(2,'0')} HKT`);
+      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個停車站項目）！每天 ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} 自動在背景推播。`, true);
+    } catch (e) {
+      showBox('B', e.message, false);
+    } finally {
+      document.getElementById('saveBtn').disabled = false;
+    }
+  }
+
+  async function triggerAutoNow() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
+
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ ref: 'main' })
+      });
+      if (!res.ok) throw new Error('觸發失敗，請確認 Token 有效且具備 Actions 與 Workflows 權限');
+      showBox('B', '🚀 已啟動清單 B 雲端監控！現在可以按電源鍵鎖定螢幕。', true);
+    } catch (e) {
+      showBox('B', e.message, false);
+    }
+  }
+
+  async function stopCloudRun(runId) {
+    const banner = document.getElementById('stopBanner');
+    const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
+    const token = localStorage.getItem('gh_token') || '';
+
+    const setBanner = (msg, ok) => {
+      banner.textContent = msg;
+      banner.className = 'status-box ' + (ok ? 'ok' : 'err');
+    };
+
+    if (!token) {
+      setBanner('⚠️ 找不到 GitHub Token，請先在下方填入 Token 後才能停止雲端監控。', false);
+      return;
+    }
+
+    setBanner('⏳ 正在停止雲端監控...', true);
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json'
+    };
+
+    try {
+      if (runId) {
+        const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/cancel`, {
+          method: 'POST',
+          headers
+        });
+        if (res.ok || res.status === 202) {
+          setBanner('✅ 已停止本次巴士雲端監控！通知不會再更新。', true);
+          return;
+        }
+      }
+
+      const listRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/runs?status=in_progress`, { headers });
+      const listData = await listRes.json();
+      const runs = listData.workflow_runs || [];
+      if (!runs.length) {
+        setBanner('ℹ️ 目前沒有正在執行中的雲端監控任務。', true);
+        return;
+      }
+      await Promise.all(runs.map(r =>
+        fetch(`https://api.github.com/repos/${repo}/actions/runs/${r.id}/cancel`, { method: 'POST', headers })
+      ));
+      setBanner(`✅ 已停止共 ${runs.length} 個執行中的雲端監控任務！`, true);
+    } catch (e) {
+      setBanner('❌ 停止失敗：' + e.message, false);
+    }
+  }
+</script>
+</body>
+</html>
