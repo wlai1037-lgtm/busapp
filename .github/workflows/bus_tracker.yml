@@ -2,7 +2,7 @@ name: KMB & CTB Bus ETA Tracker
 
 on:
   schedule:
-    - cron: '0 10 * * 1-5'
+    - cron: '40 1 * * 1-5'
   workflow_dispatch:
     inputs:
       routes_json:
@@ -41,4 +41,4 @@ jobs:
           OVERRIDE_ROUTES_JSON: ${{ inputs.routes_json }}
           OVERRIDE_ALERT_MINS: ${{ inputs.alert_within_minutes }}
           OVERRIDE_DURATION_MINS: ${{ inputs.duration_minutes }}
-        run: python -u tracker.py
+        run: python tracker.py
