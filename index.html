@@ -4,36 +4,45 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>巴士到站追蹤設定（九巴／城巴）</title>
+  <title>巴士到站追蹤（九巴／城巴）</title>
   <style>
-    :root { --primary: #e11d48; --ctb: #eab308; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; }
+    :root { --primary: #e11d48; --blue: #0284c7; --green: #16a34a; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
     .container { max-width: 500px; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 16px; }
-    h1 { font-size: 1.2rem; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
-    label { display: block; font-size: 0.88rem; font-weight: 600; margin: 12px 0 6px; color: #334155; }
-    input, select, button { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.98rem; box-sizing: border-box; }
-    button { background: var(--primary); color: #fff; border: none; font-weight: 600; margin-top: 14px; cursor: pointer; }
-    button:disabled { opacity: 0.6; }
-    .add-btn { background: #0284c7; }
-    .secondary-btn { background: #334155; margin-top: 10px; }
+    .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 14px; }
+    h1 { font-size: 1.15rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+    label { display: block; font-size: 0.86rem; font-weight: 600; margin: 10px 0 5px; color: #334155; }
+    input, select, button { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.96rem; box-sizing: border-box; }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; margin-top: 12px; cursor: pointer; }
+    button:disabled { opacity: 0.55; }
+    .add-btn { background: var(--blue); }
+    .live-btn { background: var(--green); }
+    .stop-live-btn { background: #dc2626; }
+    .secondary-btn { background: #475569; margin-top: 8px; }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
     .hint { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
-    .route-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; margin-right: 6px; }
+    .eta-box { background: #f1f5f9; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    .eta-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #e2e8f0; }
+    .eta-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .eta-mins { font-size: 1.05rem; font-weight: 700; color: #0f172a; }
+    .eta-clock { font-size: 0.9rem; color: #0284c7; font-weight: 600; }
+    .route-item { display: flex; justify-content: space-between; align-items: center; padding: 11px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; margin-right: 6px; }
     .badge-kmb { background: #fee2e2; color: #b91c1c; }
     .badge-ctb { background: #fef9c3; color: #a16207; }
-    .del-btn { width: auto; padding: 6px 12px; margin: 0; background: #ef4444; font-size: 0.85rem; }
-    #status { margin-top: 14px; font-size: 0.9rem; padding: 10px; border-radius: 8px; display: none; }
+    .del-btn { width: auto; padding: 6px 11px; margin: 0; background: #ef4444; font-size: 0.82rem; }
+    .status-box { margin-top: 12px; font-size: 0.88rem; padding: 10px; border-radius: 8px; display: none; line-height: 1.45; }
     .ok { background: #dcfce7; color: #166534; display: block !important; }
     .err { background: #fee2e2; color: #991b1b; display: block !important; }
+    details summary { cursor: pointer; font-weight: 600; color: #334155; font-size: 0.95rem; }
   </style>
 </head>
 <body>
 <div class="container">
+  <!-- 1. 查詢路線與未來 3 班 -->
   <div class="card">
-    <h1>➕ 新增候選巴士路線</h1>
+    <h1>🚌 查詢巴士與接下來 3 班班次</h1>
 
     <div class="row">
       <div style="flex:1.1">
@@ -43,9 +52,9 @@
           <option value="CTB">城巴 (CTB)</option>
         </select>
       </div>
-      <div style="flex:1.2">
+      <div style="flex:1.1">
         <label>路線號碼</label>
-        <input id="routeInput" type="text" placeholder="如 26 / 27 / 969" value="27" />
+        <input id="routeInput" type="text" placeholder="如 27 / 26" value="27" />
       </div>
       <div style="flex:0.9; display:flex; align-items:flex-end;">
         <button type="button" style="margin-top:0" onclick="searchRoute()">查詢</button>
@@ -54,115 +63,115 @@
 
     <label>選擇方向</label>
     <select id="boundSelect" onchange="loadStops()">
-      <option value="">請按查詢...</option>
+      <option value="">載入中...</option>
     </select>
 
     <label>選擇上車站點</label>
-    <select id="stopSelect">
+    <select id="stopSelect" onchange="previewNext3Etas()">
       <option value="">請先選擇方向...</option>
     </select>
 
-    <button type="button" class="add-btn" onclick="addRouteToList()">加入候選追蹤清單</button>
+    <!-- 未來 3 班即時預覽 -->
+    <div class="eta-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <strong style="font-size:0.9rem;">⏱️ 接下來 3 班到站時間</strong>
+        <span style="font-size:0.8rem; color:#0284c7; cursor:pointer;" onclick="previewNext3Etas()">↻ 刷新</span>
+      </div>
+      <div id="next3Container" class="hint">選擇站點後自動顯示接下來 3 班車...</div>
+    </div>
+
+    <button type="button" class="add-btn" onclick="addRouteToList()">➕ 加入即時監控清單</button>
   </div>
 
+  <!-- 2. 已選監控清單與即時監控（免 GitHub Token） -->
   <div class="card">
-    <h1>📋 目前監控的候選路線（<span id="routeCount">0</span>）</h1>
+    <h1>📡 即時監控清單（<span id="routeCount">0</span>）</h1>
     <div id="routeList">
-      <div class="hint">尚未加入任何路線，請從上方搜尋並加入。</div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h1>⏰ 監控時段與倒數門檻</h1>
-    <div class="row">
-      <div>
-        <label>開始監控時間（香港時間）</label>
-        <input id="startTime" type="time" value="18:00" />
-      </div>
-      <div>
-        <label>監控持續時間（分鐘）</label>
-        <input id="duration" type="number" min="5" max="60" value="45" />
-      </div>
+      <div class="hint">尚未加入路線，請從上方加入（若未加入，將自動監控上方目前選取的路線）。</div>
     </div>
 
     <div class="row">
       <div>
-        <label>到站前幾分鐘開始倒數</label>
-        <input id="alertMins" type="number" min="5" max="45" value="20" />
+        <label>到站前幾分鐘開始通知</label>
+        <input id="alertMins" type="number" min="1" max="60" value="20" />
       </div>
       <div>
-        <label>執行日子</label>
-        <select id="weekdaysOnly">
-          <option value="true">星期一至五（平日）</option>
-          <option value="false">每天（星期一至日）</option>
-        </select>
+        <label>你的 Bark Key（本機儲存）</label>
+        <input id="barkKeyInput" type="text" placeholder="貼上 Bark Key" />
       </div>
     </div>
+    <div class="hint">開啟即時監控後，只要保持此網頁開啟，每 30 秒自動檢查並發送 Bark 倒數通知（無需 GitHub Token）。</div>
+
+    <button type="button" id="liveToggleBtn" class="live-btn" onclick="toggleLiveMonitor()">▶️ 開始即時監控路線</button>
+    <div id="liveStatus" class="status-box"></div>
   </div>
 
+  <!-- 3. 進階：雲端定時排程（可選填，關掉網頁也能每天自動跑） -->
   <div class="card">
-    <h1>🔑 GitHub 連線設定</h1>
-    <label>GitHub 使用者名稱 / Repo 名稱</label>
-    <input id="repoPath" type="text" value="wlai1037-lgtm/busapp" />
-    <label>GitHub Personal Access Token</label>
-    <input id="ghToken" type="password" placeholder="github_pat_..." />
+    <details>
+      <summary>⚙️ 進階：設定每天定時自動背景監控（選填）</summary>
+      <div class="hint" style="margin-top:8px;">若希望不用開著網頁、每天固定時間自動在雲端執行，才需要填寫此區。</div>
 
-    <button id="saveBtn" onclick="saveToGitHub()">儲存並更新雲端排程</button>
-    <button type="button" class="secondary-btn" onclick="triggerNow()">立即手動測試執行一次</button>
-    <div id="status"></div>
+      <div class="row">
+        <div>
+          <label>每天開始時間（香港時間）</label>
+          <input id="startTime" type="time" value="18:00" />
+        </div>
+        <div>
+          <label>監控持續（分鐘）</label>
+          <input id="duration" type="number" min="5" max="60" value="45" />
+        </div>
+      </div>
+
+      <label>執行日子</label>
+      <select id="weekdaysOnly">
+        <option value="true">星期一至五（平日）</option>
+        <option value="false">每天（星期一至日）</option>
+      </select>
+
+      <label>GitHub Repo 名稱</label>
+      <input id="repoPath" type="text" value="wlai1037-lgtm/busapp" />
+      <label>GitHub Personal Access Token</label>
+      <input id="ghToken" type="password" placeholder="github_pat_..." />
+
+      <button id="saveBtn" onclick="saveToGitHub()">儲存並更新雲端排程</button>
+      <button type="button" class="secondary-btn" onclick="triggerNow()">立即雲端測試一次</button>
+      <div id="status" class="status-box"></div>
+    </details>
   </div>
 </div>
 
 <script>
   let selectedRoutes = [];
   const stopNameCache = {};
+  let liveTimer = null;
+  const liveNotifiedSet = new Set();
 
   window.onload = async () => {
+    document.getElementById('barkKeyInput').value = localStorage.getItem('bark_key') || '';
+    const savedRoutes = localStorage.getItem('saved_routes');
+    if (savedRoutes) {
+      try { selectedRoutes = JSON.parse(savedRoutes); } catch (e) {}
+    }
+
     const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
     const token = localStorage.getItem('gh_token') || '';
     document.getElementById('repoPath').value = repo;
     document.getElementById('ghToken').value = token;
 
-    if (repo && token) {
-      await loadExistingConfigFromGitHub(repo, token);
-    }
     renderRouteList();
     await searchRoute();
   };
 
-  function showStatus(msg, isOk = true) {
-    const el = document.getElementById('status');
+  function showBox(id, msg, isOk = true) {
+    const el = document.getElementById(id);
     el.textContent = msg;
-    el.className = isOk ? 'ok' : 'err';
-  }
-
-  async function loadExistingConfigFromGitHub(repo, token) {
-    try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, {
-        headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-      const cfg = JSON.parse(decoded);
-
-      if (Array.isArray(cfg.routes)) selectedRoutes = cfg.routes;
-      if (cfg.start_hour !== undefined && cfg.start_minute !== undefined) {
-        document.getElementById('startTime').value =
-          `${String(cfg.start_hour).padStart(2, '0')}:${String(cfg.start_minute).padStart(2, '0')}`;
-      }
-      if (cfg.duration_minutes) document.getElementById('duration').value = cfg.duration_minutes;
-      if (cfg.alert_within_minutes) document.getElementById('alertMins').value = cfg.alert_within_minutes;
-      if (cfg.weekdays_only !== undefined) document.getElementById('weekdaysOnly').value = String(cfg.weekdays_only);
-    } catch (e) {
-      console.warn('讀取現有設定略過：', e);
-    }
+    el.className = 'status-box ' + (isOk ? 'ok' : 'err');
   }
 
   async function getStopName(company, stopId) {
     const cacheKey = `${company}_${stopId}`;
     if (stopNameCache[cacheKey]) return stopNameCache[cacheKey];
-
     try {
       const url = company === 'KMB'
         ? `https://data.etabus.gov.hk/v1/transport/kmb/stop/${stopId}`
@@ -186,6 +195,7 @@
     const stopSelect = document.getElementById('stopSelect');
     boundSelect.innerHTML = '<option value="">載入方向中...</option>';
     stopSelect.innerHTML = '<option value="">等待方向...</option>';
+    document.getElementById('next3Container').innerHTML = '<span class="hint">載入班次中...</span>';
 
     try {
       if (company === 'KMB') {
@@ -195,6 +205,7 @@
         if (!matches.length) {
           boundSelect.innerHTML = '<option value="">找不到此九巴路線</option>';
           stopSelect.innerHTML = '<option value="">無站點資料</option>';
+          document.getElementById('next3Container').innerHTML = '<span class="hint">查無路線資料</span>';
           return;
         }
         boundSelect.innerHTML = '';
@@ -214,6 +225,7 @@
         if (!d || !d.route) {
           boundSelect.innerHTML = '<option value="">找不到此城巴路線</option>';
           stopSelect.innerHTML = '<option value="">無站點資料</option>';
+          document.getElementById('next3Container').innerHTML = '<span class="hint">查無路線資料</span>';
           return;
         }
         boundSelect.innerHTML = '';
@@ -233,7 +245,7 @@
       }
       await loadStops();
     } catch (e) {
-      showStatus('讀取路線失敗：' + e.message, false);
+      showBox('liveStatus', '讀取路線失敗：' + e.message, false);
     }
   }
 
@@ -242,7 +254,7 @@
     if (!val) return;
     const { company, route, bound, service_type } = JSON.parse(val);
     const stopSelect = document.getElementById('stopSelect');
-    stopSelect.innerHTML = '<option value="">正在讀取車站列表，請稍候...</option>';
+    stopSelect.innerHTML = '<option value="">正在讀取車站列表...</option>';
 
     try {
       const dirWord = bound === 'O' ? 'outbound' : 'inbound';
@@ -276,26 +288,84 @@
         opt.textContent = `${st.seq}. ${st.name}`;
         stopSelect.appendChild(opt);
       });
+
+      await previewNext3Etas();
     } catch (e) {
       stopSelect.innerHTML = '<option value="">讀取站點失敗，請重試</option>';
-      showStatus('載入車站失敗：' + e.message, false);
     }
   }
 
-  function addRouteToList() {
+  async function fetchNext3Etas(routeItem) {
+    const { company, route, bound, service_type, stop_id } = routeItem;
+    const url = company === 'KMB'
+      ? `https://data.etabus.gov.hk/v1/transport/kmb/eta/${stop_id}/${route}/${service_type}`
+      : `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${stop_id}/${route}`;
+
+    const res = await fetch(url);
+    const json = await res.json();
+    const rows = json.data || [];
+    const now = Date.now();
+    const valid = [];
+
+    for (const r of rows) {
+      if (r.dir !== bound || !r.eta) continue;
+      const etaMs = Date.parse(r.eta);
+      if (isNaN(etaMs)) continue;
+      const diffMins = (etaMs - now) / 60000;
+      if (diffMins >= -0.5) {
+        const d = new Date(etaMs);
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        valid.push({
+          minsLeft: Math.max(0, Math.round(diffMins)),
+          clock: `${hh}:${mm}`,
+          remark: r.rmk_tc || ''
+        });
+      }
+    }
+    valid.sort((a, b) => a.minsLeft - b.minsLeft);
+    return valid.slice(0, 3);
+  }
+
+  async function previewNext3Etas() {
     const boundVal = document.getElementById('boundSelect').value;
     const stopVal = document.getElementById('stopSelect').value;
-    if (!boundVal || !stopVal) return showStatus('請先選擇方向與上車站點', false);
+    const box = document.getElementById('next3Container');
+    if (!boundVal || !stopVal) return;
 
+    box.innerHTML = '<span class="hint">查詢接下來 3 班班次中...</span>';
+    try {
+      const bObj = JSON.parse(boundVal);
+      const sObj = JSON.parse(stopVal);
+      const list = await fetchNext3Etas({ ...bObj, stop_id: sObj.stop_id });
+
+      if (!list.length) {
+        box.innerHTML = '<span class="hint">目前暫無即將到站的班次資料（可能已過尾班車或尚未開出）。</span>';
+        return;
+      }
+
+      box.innerHTML = list.map((item, idx) => `
+        <div class="eta-row">
+          <div>
+            <span style="font-size:0.82rem; color:#64748b;">第 ${idx + 1} 班</span>
+            <span class="eta-mins">還有 ${item.minsLeft} 分鐘</span>
+            ${item.remark ? `<span class="hint">(${item.remark})</span>` : ''}
+          </div>
+          <div class="eta-clock">預計 ${item.clock} 到達</div>
+        </div>
+      `).join('');
+    } catch (e) {
+      box.innerHTML = '<span class="hint">查詢班次失敗，請按刷新重試。</span>';
+    }
+  }
+
+  function getCurrentDropdownRoute() {
+    const boundVal = document.getElementById('boundSelect').value;
+    const stopVal = document.getElementById('stopSelect').value;
+    if (!boundVal || !stopVal) return null;
     const bObj = JSON.parse(boundVal);
     const sObj = JSON.parse(stopVal);
-
-    const exists = selectedRoutes.some(r =>
-      r.company === bObj.company && r.route === bObj.route && r.bound === bObj.bound && r.stop_id === sObj.stop_id
-    );
-    if (exists) return showStatus('這條路線與站點已經在候選清單中了', false);
-
-    selectedRoutes.push({
+    return {
       company: bObj.company,
       route: bObj.route,
       bound: bObj.bound,
@@ -304,13 +374,27 @@
       stop_id: sObj.stop_id,
       stop_name: sObj.name,
       dest_name: bObj.dest_name
-    });
+    };
+  }
+
+  function addRouteToList() {
+    const item = getCurrentDropdownRoute();
+    if (!item) return showBox('liveStatus', '請先選擇方向與上車站點', false);
+
+    const exists = selectedRoutes.some(r =>
+      r.company === item.company && r.route === item.route && r.bound === item.bound && r.stop_id === item.stop_id
+    );
+    if (exists) return showBox('liveStatus', '這條路線與站點已經在監控清單中了', false);
+
+    selectedRoutes.push(item);
+    localStorage.setItem('saved_routes', JSON.stringify(selectedRoutes));
     renderRouteList();
-    showStatus(`已加入 ${bObj.company === 'KMB' ? '九巴' : '城巴'} ${bObj.route} 號（記得按下方「儲存並更新雲端排程」生效）`, true);
+    showBox('liveStatus', `✅ 已加入 ${item.company === 'KMB' ? '九巴' : '城巴'} ${item.route} 號（${item.stop_name}）`, true);
   }
 
   function removeRoute(index) {
     selectedRoutes.splice(index, 1);
+    localStorage.setItem('saved_routes', JSON.stringify(selectedRoutes));
     renderRouteList();
   }
 
@@ -318,7 +402,7 @@
     const listEl = document.getElementById('routeList');
     document.getElementById('routeCount').textContent = selectedRoutes.length;
     if (!selectedRoutes.length) {
-      listEl.innerHTML = '<div class="hint">尚未加入任何路線，請從上方搜尋並加入。</div>';
+      listEl.innerHTML = '<div class="hint">尚未加入路線，請從上方加入（若未加入，按下方開始監控會直接追蹤上方所選路線）。</div>';
       return;
     }
     listEl.innerHTML = selectedRoutes.map((r, idx) => `
@@ -333,6 +417,89 @@
         <button type="button" class="del-btn" onclick="removeRoute(${idx})">移除</button>
       </div>
     `).join('');
+  }
+
+  async function sendBarkDirect(barkKey, title, body, noticeId, isFirst) {
+    const url = `https://api.day.app/${encodeURIComponent(barkKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title,
+        body,
+        group: 'bus-eta',
+        id: noticeId,
+        level: isFirst ? 'timeSensitive' : 'passive'
+      })
+    });
+    if (!res.ok) throw new Error('Bark 推播失敗，請檢查 Bark Key 是否正確');
+  }
+
+  async function runLiveCheckOnce() {
+    const barkKey = document.getElementById('barkKeyInput').value.trim();
+    const alertMins = Number(document.getElementById('alertMins').value) || 20;
+    const targets = selectedRoutes.length > 0 ? selectedRoutes : (getCurrentDropdownRoute() ? [getCurrentDropdownRoute()] : []);
+
+    if (!targets.length) {
+      showBox('liveStatus', '請先選擇要監控的路線與車站', false);
+      return;
+    }
+
+    await previewNext3Etas();
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    let statusLines = [];
+
+    for (const item of targets) {
+      const compLabel = item.company === 'KMB' ? '九巴' : '城巴';
+      try {
+        const etas = await fetchNext3Etas(item);
+        if (!etas.length) {
+          statusLines.push(`${compLabel}${item.route}：暫無班次`);
+          continue;
+        }
+        const first = etas[0];
+        statusLines.push(`${compLabel}${item.route}：還有 ${first.minsLeft} 分鐘（${first.clock} 到達）`);
+
+        if (first.minsLeft <= alertMins) {
+          const noticeId = `${item.company}-${item.route}-${first.clock.replace(':', '')}`;
+          const isFirst = !liveNotifiedSet.has(noticeId);
+          liveNotifiedSet.add(noticeId);
+
+          const title = `🚌 [${compLabel}] ${item.route} 號：還有 ${first.minsLeft} 分鐘到達`;
+          const remarkStr = first.remark ? `（${first.remark}）` : '';
+          const body = `預計 ${first.clock} 到達｜往${item.dest_name}｜${item.stop_name}${remarkStr}`;
+          await sendBarkDirect(barkKey, title, body, noticeId, isFirst);
+        }
+      } catch (e) {
+        statusLines.push(`${compLabel}${item.route} 查詢異常：${e.message}`);
+      }
+    }
+
+    showBox('liveStatus', `🟢 即時監控運行中（上次檢查 ${nowTime}，門檻 ≤${alertMins} 分鐘）\n` + statusLines.join(' ｜ '), true);
+  }
+
+  async function toggleLiveMonitor() {
+    const btn = document.getElementById('liveToggleBtn');
+    if (liveTimer) {
+      clearInterval(liveTimer);
+      liveTimer = null;
+      btn.textContent = '▶️ 開始即時監控路線';
+      btn.className = 'live-btn';
+      showBox('liveStatus', '⏹️ 已停止即時監控。', true);
+      return;
+    }
+
+    const barkKey = document.getElementById('barkKeyInput').value.trim();
+    if (!barkKey) {
+      showBox('liveStatus', '請先輸入你的 Bark Key 才能發送 iPhone 通知', false);
+      return;
+    }
+    localStorage.setItem('bark_key', barkKey);
+
+    btn.textContent = '⏹️ 停止即時監控';
+    btn.className = 'stop-live-btn';
+    await runLiveCheckOnce();
+    liveTimer = setInterval(runLiveCheckOnce, 30000);
   }
 
   function toUtf8Base64(str) {
@@ -368,8 +535,8 @@
   async function saveToGitHub() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showStatus('請先填寫 GitHub Repo 與 Token', false);
-    if (!selectedRoutes.length) return showStatus('請至少加入一條候選巴士路線', false);
+    if (!repo || !token) return showBox('status', '請先填寫 GitHub Repo 與 Token', false);
+    if (!selectedRoutes.length) return showBox('status', '請至少加入一條候選巴士路線', false);
 
     localStorage.setItem('gh_repo', repo);
     localStorage.setItem('gh_token', token);
@@ -424,12 +591,12 @@ jobs:
 
     try {
       document.getElementById('saveBtn').disabled = true;
-      showStatus('正在同步多路線設定與排程到 GitHub...', true);
+      showBox('status', '正在同步設定與排程到 GitHub...', true);
       await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${selectedRoutes.length} bus routes`);
       await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update schedule: ${hh}:${String(mm).padStart(2,'0')} HKT`);
-      showStatus(`✅ 已儲存 ${selectedRoutes.length} 條路線！每天 ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} 自動啟動監控。`, true);
+      showBox('status', `✅ 已儲存 ${selectedRoutes.length} 條路線！每天 ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} 自動背景監控。`, true);
     } catch (e) {
-      showStatus(e.message, false);
+      showBox('status', e.message, false);
     } finally {
       document.getElementById('saveBtn').disabled = false;
     }
@@ -438,7 +605,7 @@ jobs:
   async function triggerNow() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showStatus('請先填寫 GitHub Repo 與 Token', false);
+    if (!repo || !token) return showBox('status', '請先填寫 GitHub Repo 與 Token', false);
 
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
@@ -451,9 +618,9 @@ jobs:
         body: JSON.stringify({ ref: 'main' })
       });
       if (!res.ok) throw new Error('觸發失敗，請確認預設分支為 main 且 Token 有 Workflows 權限');
-      showStatus('🚀 已觸發立即執行！約 15-30 秒後若符合條件就會收到 Bark 通知。', true);
+      showBox('status', '🚀 已觸發雲端執行！約 15-30 秒後若符合條件就會收到 Bark 通知。', true);
     } catch (e) {
-      showStatus(e.message, false);
+      showBox('status', e.message, false);
     }
   }
 </script>
