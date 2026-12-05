@@ -2,7 +2,7 @@ name: KMB & CTB Bus ETA Tracker
 
 on:
   schedule:
-    - cron: '5 6 * * *'
+    - cron: '40 1 * * 1-5'
   workflow_dispatch:
 
 jobs:
