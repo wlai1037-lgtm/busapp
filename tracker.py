@@ -99,7 +99,7 @@ def main():
     alert_within = int(cfg.get("alert_within_minutes", 20))
     duration_minutes = int(cfg.get("duration_minutes", 30))
 
-    interval_sec = 45
+    interval_sec = 30
     max_checks = max(1, int((duration_minutes * 60) / interval_sec))
     notified_buses = set()
 
@@ -120,7 +120,7 @@ def main():
                     for e in eta_list:
                         if e["mins_left"] <= alert_within:
                             comp_label = "九巴" if e["company"] == "KMB" else "城巴"
-                            notice_id = f"{e['company']}-{route}-{e['clock'].replace(':', '')}"
+                            notice_id = f"bus-{route}-{stop_name}"
                             is_first = notice_id not in notified_buses
                             notified_buses.add(notice_id)
 
