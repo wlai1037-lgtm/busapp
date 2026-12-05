@@ -51,7 +51,6 @@ def fetch_single_source_etas(src: dict):
 
 
 def get_merged_etas(item: dict):
-    """同時支援新版 sources 陣列（聯營合併）與舊版單一公司格式"""
     sources = item.get("sources")
     if not sources:
         sources = [{
@@ -91,25 +90,39 @@ def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool
 
 def main():
     cfg = load_config()
-    routes = cfg.get("routes", [])
+
+    # 若由清單 A 臨時觸發，優先使用傳入的路線與設定，不動到 config.json（清單 B）
+    override_routes = os.getenv("OVERRIDE_ROUTES_JSON", "").strip()
+    if override_routes:
+        routes = json.loads(override_routes)
+        print("【模式】清單 A 即時鎖屏雲端監控")
+    else:
+        routes = cfg.get("routes", [])
+        print("【模式】清單 B 自動背景排程監控")
+
     if not routes:
-        print("清單 B 候選路線為空，結束執行。")
+        print("候選路線清單為空，結束執行。")
         return
 
-    alert_within = int(cfg.get("alert_within_minutes", 20))
-    duration_minutes = int(cfg.get("duration_minutes", 30))
+    override_alert = os.getenv("OVERRIDE_ALERT_MINS", "").strip()
+    override_dur = os.getenv("OVERRIDE_DURATION_MINS", "").strip()
+
+    alert_within = int(override_alert) if override_alert else int(cfg.get("alert_within_minutes", 20))
+    duration_minutes = int(override_dur) if override_dur else int(cfg.get("duration_minutes", 30))
 
     interval_sec = 30
     max_checks = max(1, int((duration_minutes * 60) / interval_sec))
     notified_buses = set()
 
-    print(f"開始監控共 {len(routes)} 個項目，門檻 {alert_within} 分鐘，預計運行 {duration_minutes} 分鐘")
+    print(f"開始監控共 {len(routes)} 個項目，門檻 {alert_within} 分鐘，預計運行 {duration_minutes} 分鐘（每 {interval_sec} 秒更新）")
 
     for i in range(max_checks):
         for item in routes:
             route = item["route"]
             stop_name = item.get("stop_name", "")
             dest_name = item.get("dest_name", "")
+            sources = item.get("sources") or [{"stop_id": item.get("stop_id", "0")}]
+            primary_stop_id = sources[0].get("stop_id", "0")
 
             try:
                 eta_list = get_merged_etas(item)
@@ -120,7 +133,8 @@ def main():
                     for e in eta_list:
                         if e["mins_left"] <= alert_within:
                             comp_label = "九巴" if e["company"] == "KMB" else "城巴"
-                            notice_id = f"bus-{route}-{stop_name}"
+                            # 固定以「路線+車站ID」作為通知 ID，確保每次更新原地覆蓋同一張卡片
+                            notice_id = f"bus-{route}-{primary_stop_id}"
                             is_first = notice_id not in notified_buses
                             notified_buses.add(notice_id)
 
