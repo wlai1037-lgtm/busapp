@@ -76,12 +76,16 @@ def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool
     if not BARK_KEY:
         raise ValueError("未設定 BARK_KEY 環境變數")
 
+    run_id = os.getenv("GITHUB_RUN_ID", "").strip()
+    stop_url = f"https://wlai1037-lgtm.github.io/busapp/?action=stop&run_id={run_id}" if run_id else "https://wlai1037-lgtm.github.io/busapp/?action=stop"
+
     url = f"{BARK_SERVER}/{BARK_KEY}"
     payload = {
         "title": title,
-        "body": body,
+        "body": f"{body}\n（點此通知可立即停止監控）",
         "group": "bus-eta",
         "id": notice_id,
+        "url": stop_url,
         "level": "timeSensitive" if is_first_alert else "passive"
     }
     resp = requests.post(url, json=payload, timeout=10)
