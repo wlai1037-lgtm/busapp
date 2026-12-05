@@ -4,5 +4,16 @@
   "start_minute": 0,
   "duration_minutes": 45,
   "weekdays_only": true,
-  "routes": []
+  "routes": [
+    {
+      "company": "KMB",
+      "route": "23",
+      "bound": "O",
+      "service_type": "1",
+      "stop_seq": 13,
+      "stop_id": "F1B974EDD8C15DBC",
+      "stop_name": "順安邨安頌樓",
+      "dest_name": "順利(循環線)"
+    }
+  ]
 }
