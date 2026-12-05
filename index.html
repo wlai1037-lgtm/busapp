@@ -4,15 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>巴士到站追蹤（雙清單版）</title>
+  <title>巴士到站追蹤（聯營合併＋獨立雙清單）</title>
   <style>
     :root { --primary: #e11d48; --blue: #0284c7; --green: #16a34a; --purple: #7c3aed; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
     .container { max-width: 500px; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 14px; }
+    .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 16px; }
     h1 { font-size: 1.12rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
-    label { display: block; font-size: 0.86rem; font-weight: 600; margin: 10px 0 5px; color: #334155; }
-    input, select, button { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box; }
+    .section-tag { font-size: 0.78rem; padding: 3px 8px; border-radius: 6px; font-weight: 700; }
+    .tag-a { background: #e0f2fe; color: #0369a1; }
+    .tag-b { background: #f3e8ff; color: #6d28d9; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin: 10px 0 5px; color: #334155; }
+    input, select, button { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box; }
     button { background: var(--primary); color: #fff; border: none; font-weight: 600; margin-top: 10px; cursor: pointer; }
     button:disabled { opacity: 0.55; }
     .btn-live-add { background: var(--blue); }
@@ -23,16 +26,18 @@
     .row { display: flex; gap: 8px; }
     .row > div { flex: 1; }
     .hint { font-size: 0.8rem; color: #64748b; margin-top: 5px; line-height: 1.4; }
-    .eta-box { background: #f1f5f9; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    .eta-box { background: #f1f5f9; border-radius: 12px; padding: 11px; margin-top: 10px; }
     .eta-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #e2e8f0; }
     .eta-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .eta-mins { font-size: 1.02rem; font-weight: 700; color: #0f172a; }
+    .eta-mins { font-size: 1rem; font-weight: 700; color: #0f172a; }
     .eta-clock { font-size: 0.88rem; color: #0284c7; font-weight: 600; }
     .route-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; margin-right: 5px; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; margin-right: 4px; }
     .badge-kmb { background: #fee2e2; color: #b91c1c; }
     .badge-ctb { background: #fef9c3; color: #a16207; }
+    .badge-joint { background: #dcfce7; color: #15803d; }
     .del-btn { width: auto; padding: 6px 10px; margin: 0; background: #ef4444; font-size: 0.82rem; }
+    .divider { border-top: 1px dashed #cbd5e1; margin: 14px 0; }
     .status-box { margin-top: 12px; font-size: 0.88rem; padding: 10px; border-radius: 8px; display: none; line-height: 1.45; white-space: pre-line; }
     .ok { background: #dcfce7; color: #166534; display: block !important; }
     .err { background: #fee2e2; color: #991b1b; display: block !important; }
@@ -40,61 +45,44 @@
 </head>
 <body>
 <div class="container">
-  <!-- 1. 查詢路線與未來 3 班 -->
-  <div class="card">
-    <h1>🚌 查詢巴士與接下來 3 班班次</h1>
 
+  <!-- ==================== 清單 A：即時監控（獨立選路線與停車站） ==================== -->
+  <div class="card">
+    <h1>📡 清單 A：即時監控 <span class="section-tag tag-a">獨立停車站</span></h1>
+
+    <label>輸入巴士路線（自動合併九巴／城巴聯營班次）</label>
     <div class="row">
-      <div style="flex:1.1">
-        <label>巴士公司</label>
-        <select id="companySelect" onchange="searchRoute()">
-          <option value="KMB">九巴 (KMB)</option>
-          <option value="CTB">城巴 (CTB)</option>
-        </select>
+      <div style="flex:2">
+        <input id="routeInput_A" type="text" placeholder="如 27 / 101 / 606 / 798" value="27" />
       </div>
-      <div style="flex:1.1">
-        <label>路線號碼</label>
-        <input id="routeInput" type="text" placeholder="如 27 / 26" value="27" />
-      </div>
-      <div style="flex:0.9; display:flex; align-items:flex-end;">
-        <button type="button" style="margin-top:0" onclick="searchRoute()">查詢</button>
+      <div style="flex:1">
+        <button type="button" style="margin-top:0" onclick="searchUnifiedRoute('A')">查詢路線</button>
       </div>
     </div>
 
     <label>選擇方向</label>
-    <select id="boundSelect" onchange="loadStops()">
+    <select id="boundSelect_A" onchange="loadUnifiedStops('A')">
       <option value="">載入中...</option>
     </select>
 
-    <label>選擇上車站點</label>
-    <select id="stopSelect" onchange="previewNext3Etas()">
+    <label>選擇清單 A 上車站點</label>
+    <select id="stopSelect_A" onchange="previewNext3('A')">
       <option value="">請先選擇方向...</option>
     </select>
 
     <div class="eta-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <strong style="font-size:0.9rem;">⏱️ 接下來 3 班到站時間</strong>
-        <span style="font-size:0.8rem; color:#0284c7; cursor:pointer;" onclick="previewNext3Etas()">↻ 刷新</span>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <strong style="font-size:0.88rem;">⏱️ 接下來 3 班到站時間（九巴／城巴合併）</strong>
+        <span style="font-size:0.8rem; color:#0284c7; cursor:pointer;" onclick="previewNext3('A')">↻ 刷新</span>
       </div>
-      <div id="next3Container" class="hint">選擇站點後自動顯示接下來 3 班車...</div>
+      <div id="next3_A" class="hint">選擇站點後顯示接下來 3 班車...</div>
     </div>
 
-    <div class="row">
-      <div>
-        <button type="button" class="btn-live-add" onclick="addToLiveList()">➕ 加入即時監控</button>
-      </div>
-      <div>
-        <button type="button" class="btn-auto-add" onclick="addToAutoList()">➕ 加入背景監控</button>
-      </div>
-    </div>
-  </div>
+    <button type="button" class="btn-live-add" onclick="addRouteToPanel('A')">➕ 加入清單 A 監控列表</button>
 
-  <!-- 2. 清單 A：即時監控清單（適合臨時出門、不需 Token） -->
-  <div class="card">
-    <h1>📡 清單 A：即時監控路線（<span id="liveCount">0</span>）</h1>
-    <div id="liveRouteList">
-      <div class="hint">尚未加入即時監控路線。</div>
-    </div>
+    <div class="divider"></div>
+    <div style="font-weight:700; font-size:0.92rem; margin-bottom:8px;">已加入清單 A 的路線（<span id="count_A">0</span>）</div>
+    <div id="list_A"><div class="hint">尚未加入路線（若未加入，按開始監控會直接追蹤上方所選站點）。</div></div>
 
     <div class="row">
       <div>
@@ -106,18 +94,48 @@
         <input id="barkKeyInput" type="text" placeholder="貼上 Bark Key" />
       </div>
     </div>
-    <div class="hint">💡 螢幕亮著時每 30 秒自動更新。若要按電源鍵鎖屏後仍持續更新，請改用下方「清單 B：雲端背景監控」。</div>
 
     <button type="button" id="liveToggleBtn" class="live-btn" onclick="toggleLiveMonitor()">▶️ 開始即時監控（清單 A）</button>
-    <div id="liveStatus" class="status-box"></div>
+    <div id="status_A" class="status-box"></div>
   </div>
 
-  <!-- 3. 清單 B：自動背景監控清單（鎖定螢幕／關掉網頁仍可在鎖屏看到倒數） -->
+  <!-- ==================== 清單 B：鎖屏／自動背景監控（獨立選路線與停車站） ==================== -->
   <div class="card">
-    <h1>🌙 清單 B：鎖屏／自動背景監控（<span id="autoCount">0</span>）</h1>
-    <div id="autoRouteList">
-      <div class="hint">尚未加入背景監控路線。</div>
+    <h1>🌙 清單 B：鎖屏／自動背景監控 <span class="section-tag tag-b">獨立停車站</span></h1>
+
+    <label>輸入巴士路線（自動合併九巴／城巴聯營班次）</label>
+    <div class="row">
+      <div style="flex:2">
+        <input id="routeInput_B" type="text" placeholder="如 26 / 101 / 968" value="26" />
+      </div>
+      <div style="flex:1">
+        <button type="button" style="margin-top:0; background:var(--purple);" onclick="searchUnifiedRoute('B')">查詢路線</button>
+      </div>
     </div>
+
+    <label>選擇方向</label>
+    <select id="boundSelect_B" onchange="loadUnifiedStops('B')">
+      <option value="">載入中...</option>
+    </select>
+
+    <label>選擇清單 B 上車站點</label>
+    <select id="stopSelect_B" onchange="previewNext3('B')">
+      <option value="">請先選擇方向...</option>
+    </select>
+
+    <div class="eta-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <strong style="font-size:0.88rem;">⏱️ 接下來 3 班到站時間（九巴／城巴合併）</strong>
+        <span style="font-size:0.8rem; color:#7c3aed; cursor:pointer;" onclick="previewNext3('B')">↻ 刷新</span>
+      </div>
+      <div id="next3_B" class="hint">選擇站點後顯示接下來 3 班車...</div>
+    </div>
+
+    <button type="button" class="btn-auto-add" onclick="addRouteToPanel('B')">➕ 加入清單 B 背景監控列表</button>
+
+    <div class="divider"></div>
+    <div style="font-weight:700; font-size:0.92rem; margin-bottom:8px;">已加入清單 B 的路線（<span id="count_B">0</span>）</div>
+    <div id="list_B"><div class="hint">尚未加入背景監控路線。</div></div>
 
     <div class="row">
       <div>
@@ -143,21 +161,22 @@
 
     <button id="saveBtn" onclick="saveAutoToGitHub()">💾 儲存清單 B 並更新每天自動排程</button>
     <button type="button" class="secondary-btn" onclick="triggerAutoNow()">🚀 立即啟動清單 B 雲端監控（可安心鎖屏）</button>
-    <div id="status" class="status-box"></div>
+    <div id="status_B" class="status-box"></div>
   </div>
+
 </div>
 
 <script>
-  let liveRoutes = [];
-  let autoRoutes = [];
+  const panelRoutes = { A: [], B: [] };
   const stopNameCache = {};
+  let kmbAllRoutesCache = null;
   let liveTimer = null;
   const liveNotifiedSet = new Set();
 
   window.onload = async () => {
     document.getElementById('barkKeyInput').value = localStorage.getItem('bark_key') || '';
-    try { liveRoutes = JSON.parse(localStorage.getItem('live_routes') || '[]'); } catch (e) {}
-    try { autoRoutes = JSON.parse(localStorage.getItem('auto_routes') || '[]'); } catch (e) {}
+    try { panelRoutes.A = JSON.parse(localStorage.getItem('panel_routes_A') || '[]'); } catch (e) {}
+    try { panelRoutes.B = JSON.parse(localStorage.getItem('panel_routes_B') || '[]'); } catch (e) {}
 
     const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
     const token = localStorage.getItem('gh_token') || '';
@@ -168,13 +187,13 @@
       await loadExistingAutoConfig(repo, token);
     }
 
-    renderLiveList();
-    renderAutoList();
-    await searchRoute();
+    renderPanelList('A');
+    renderPanelList('B');
+    await Promise.all([searchUnifiedRoute('A'), searchUnifiedRoute('B')]);
   };
 
-  function showBox(id, msg, isOk = true) {
-    const el = document.getElementById(id);
+  function showBox(panel, msg, isOk = true) {
+    const el = document.getElementById(`status_${panel}`);
     el.textContent = msg;
     el.className = 'status-box ' + (isOk ? 'ok' : 'err');
   }
@@ -190,8 +209,8 @@
       const cfg = JSON.parse(decoded);
 
       if (Array.isArray(cfg.routes)) {
-        autoRoutes = cfg.routes;
-        localStorage.setItem('auto_routes', JSON.stringify(autoRoutes));
+        panelRoutes.B = cfg.routes;
+        localStorage.setItem('panel_routes_B', JSON.stringify(panelRoutes.B));
       }
       if (cfg.start_hour !== undefined && cfg.start_minute !== undefined) {
         document.getElementById('startTime').value =
@@ -220,120 +239,198 @@
     }
   }
 
-  async function searchRoute() {
-    const company = document.getElementById('companySelect').value;
-    const route = document.getElementById('routeInput').value.trim().toUpperCase();
+  function normalizeStopName(name) {
+    return (name || '').replace(/\(.*?\)/g, '').replace(/（.*?）/g, '').replace(/\s+/g, '').trim();
+  }
+
+  // 同時查詢九巴與城巴路線，自動合併相同方向（聯營線）
+  async function searchUnifiedRoute(panel) {
+    const route = document.getElementById(`routeInput_${panel}`).value.trim().toUpperCase();
     if (!route) return;
 
-    const boundSelect = document.getElementById('boundSelect');
-    const stopSelect = document.getElementById('stopSelect');
-    boundSelect.innerHTML = '<option value="">載入方向中...</option>';
+    const boundSelect = document.getElementById(`boundSelect_${panel}`);
+    const stopSelect = document.getElementById(`stopSelect_${panel}`);
+    boundSelect.innerHTML = '<option value="">同時搜尋九巴／城巴路線中...</option>';
     stopSelect.innerHTML = '<option value="">等待方向...</option>';
-    document.getElementById('next3Container').innerHTML = '<span class="hint">載入班次中...</span>';
+    document.getElementById(`next3_${panel}`).innerHTML = '<span class="hint">查詢中...</span>';
 
     try {
-      if (company === 'KMB') {
-        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/`);
-        const json = await res.json();
-        const matches = (json.data || []).filter(r => r.route === route);
-        if (!matches.length) {
-          boundSelect.innerHTML = '<option value="">找不到此九巴路線</option>';
-          stopSelect.innerHTML = '<option value="">無站點資料</option>';
-          document.getElementById('next3Container').innerHTML = '<span class="hint">查無路線資料</span>';
-          return;
-        }
-        boundSelect.innerHTML = '';
-        matches.forEach(m => {
-          const opt = document.createElement('option');
-          opt.value = JSON.stringify({
-            company: 'KMB', route: m.route, bound: m.bound,
-            service_type: m.service_type, dest_name: m.dest_tc
-          });
-          opt.textContent = `往 ${m.dest_tc}（由 ${m.orig_tc} 開出，班次 ${m.service_type}）`;
-          boundSelect.appendChild(opt);
-        });
-      } else {
-        const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${route}`);
-        const json = await res.json();
-        const d = json.data;
-        if (!d || !d.route) {
-          boundSelect.innerHTML = '<option value="">找不到此城巴路線</option>';
-          stopSelect.innerHTML = '<option value="">無站點資料</option>';
-          document.getElementById('next3Container').innerHTML = '<span class="hint">查無路線資料</span>';
-          return;
-        }
-        boundSelect.innerHTML = '';
-        const dirs = [
-          { bound: 'O', orig: d.orig_tc, dest: d.dest_tc },
-          { bound: 'I', orig: d.dest_tc, dest: d.orig_tc }
-        ];
-        dirs.forEach(item => {
-          const opt = document.createElement('option');
-          opt.value = JSON.stringify({
-            company: 'CTB', route: d.route, bound: item.bound,
-            service_type: '1', dest_name: item.dest
-          });
-          opt.textContent = `往 ${item.dest}（由 ${item.orig} 開出）`;
-          boundSelect.appendChild(opt);
-        });
+      if (!kmbAllRoutesCache) {
+        const kRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/`);
+        const kJson = await kRes.json();
+        kmbAllRoutesCache = kJson.data || [];
       }
-      await loadStops();
+
+      const kmbMatches = kmbAllRoutesCache.filter(r => r.route === route);
+      let ctbData = null;
+      try {
+        const cRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${route}`);
+        const cJson = await cRes.json();
+        if (cJson.data && cJson.data.route) ctbData = cJson.data;
+      } catch (e) {}
+
+      const directionOptions = [];
+
+      // 先加入九巴方向，並檢查城巴是否有同一終點站的方向可合併
+      kmbMatches.forEach(m => {
+        const sources = [{
+          company: 'KMB',
+          route: m.route,
+          bound: m.bound,
+          service_type: m.service_type
+        }];
+
+        if (ctbData) {
+          const kDest = normalizeStopName(m.dest_tc);
+          if (normalizeStopName(ctbData.dest_tc) === kDest || normalizeStopName(ctbData.dest_tc).includes(kDest) || kDest.includes(normalizeStopName(ctbData.dest_tc))) {
+            sources.push({ company: 'CTB', route: ctbData.route, bound: 'O', service_type: '1', matched: true });
+            ctbData._usedO = true;
+          } else if (normalizeStopName(ctbData.orig_tc) === kDest || normalizeStopName(ctbData.orig_tc).includes(kDest) || kDest.includes(normalizeStopName(ctbData.orig_tc))) {
+            sources.push({ company: 'CTB', route: ctbData.route, bound: 'I', service_type: '1', matched: true });
+            ctbData._usedI = true;
+          }
+        }
+
+        const cleanSources = sources.map(({ matched, ...rest }) => rest);
+        const compTag = cleanSources.length > 1 ? '九巴＋城巴聯營' : '九巴';
+        directionOptions.push({
+          route,
+          orig_name: m.orig_tc,
+          dest_name: m.dest_tc,
+          label: `往 ${m.dest_tc}（由 ${m.orig_tc} 開出｜${compTag}${m.service_type !== '1' ? ' 特別班' + m.service_type : ''}）`,
+          sources: cleanSources
+        });
+      });
+
+      // 若是純城巴路線（或城巴獨有方向），補上城巴方向
+      if (ctbData) {
+        if (!ctbData._usedO) {
+          directionOptions.push({
+            route,
+            orig_name: ctbData.orig_tc,
+            dest_name: ctbData.dest_tc,
+            label: `往 ${ctbData.dest_tc}（由 ${ctbData.orig_tc} 開出｜城巴）`,
+            sources: [{ company: 'CTB', route: ctbData.route, bound: 'O', service_type: '1' }]
+          });
+        }
+        if (!ctbData._usedI && ctbData.orig_tc !== ctbData.dest_tc) {
+          directionOptions.push({
+            route,
+            orig_name: ctbData.dest_tc,
+            dest_name: ctbData.orig_tc,
+            label: `往 ${ctbData.orig_tc}（由 ${ctbData.dest_tc} 開出｜城巴）`,
+            sources: [{ company: 'CTB', route: ctbData.route, bound: 'I', service_type: '1' }]
+          });
+        }
+      }
+
+      if (!directionOptions.length) {
+        boundSelect.innerHTML = '<option value="">找不到此巴士路線（九巴／城巴均無資料）</option>';
+        stopSelect.innerHTML = '<option value="">無站點資料</option>';
+        document.getElementById(`next3_${panel}`).innerHTML = '<span class="hint">查無此路線資料</span>';
+        return;
+      }
+
+      boundSelect.innerHTML = '';
+      directionOptions.forEach(optData => {
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify(optData);
+        opt.textContent = optData.label;
+        boundSelect.appendChild(opt);
+      });
+
+      await loadUnifiedStops(panel);
     } catch (e) {
-      showBox('liveStatus', '讀取路線失敗：' + e.message, false);
+      showBox(panel, '讀取路線失敗：' + e.message, false);
     }
   }
 
-  async function loadStops() {
-    const val = document.getElementById('boundSelect').value;
+  async function fetchCompanyStopsWithNames(src) {
+    const dirWord = src.bound === 'O' ? 'outbound' : 'inbound';
+    const url = src.company === 'KMB'
+      ? `https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${src.route}/${dirWord}/${src.service_type}`
+      : `https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${src.route}/${dirWord}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    const rawStops = json.data || [];
+
+    return Promise.all(rawStops.map(async s => {
+      const name = await getStopName(src.company, s.stop);
+      return { seq: Number(s.seq), stop_id: s.stop, name, normName: normalizeStopName(name) };
+    }));
+  }
+
+  async function loadUnifiedStops(panel) {
+    const val = document.getElementById(`boundSelect_${panel}`).value;
     if (!val) return;
-    const { company, route, bound, service_type } = JSON.parse(val);
-    const stopSelect = document.getElementById('stopSelect');
+    const dirObj = JSON.parse(val);
+    const stopSelect = document.getElementById(`stopSelect_${panel}`);
     stopSelect.innerHTML = '<option value="">正在讀取車站列表...</option>';
 
     try {
-      const dirWord = bound === 'O' ? 'outbound' : 'inbound';
-      let rawStops = [];
-      if (company === 'KMB') {
-        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${route}/${dirWord}/${service_type}`);
-        const json = await res.json();
-        rawStops = json.data || [];
-      } else {
-        const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${route}/${dirWord}`);
-        const json = await res.json();
-        rawStops = json.data || [];
+      const primarySrc = dirObj.sources[0];
+      const primaryStops = await fetchCompanyStopsWithNames(primarySrc);
+
+      let secondaryStops = [];
+      if (dirObj.sources.length > 1) {
+        secondaryStops = await fetchCompanyStopsWithNames(dirObj.sources[1]);
       }
 
-      if (!rawStops.length) {
+      if (!primaryStops.length) {
         stopSelect.innerHTML = '<option value="">此方向無站點資料</option>';
         return;
       }
 
-      const details = await Promise.all(
-        rawStops.map(async s => {
-          const name = await getStopName(company, s.stop);
-          return { seq: Number(s.seq), stop_id: s.stop, name };
-        })
-      );
-
       stopSelect.innerHTML = '';
-      details.forEach(st => {
+      primaryStops.forEach((st, idx) => {
+        const itemSources = [{
+          ...primarySrc,
+          stop_seq: st.seq,
+          stop_id: st.stop_id
+        }];
+
+        // 若為聯營路線，自動配對城巴對應站點的 stop_id
+        if (dirObj.sources.length > 1 && secondaryStops.length > 0) {
+          let match = secondaryStops.find(s2 => s2.normName === st.normName);
+          if (!match) {
+            match = secondaryStops.find(s2 =>
+              (s2.normName.length >= 2 && st.normName.includes(s2.normName)) ||
+              (st.normName.length >= 2 && s2.normName.includes(st.normName))
+            );
+          }
+          if (!match && secondaryStops[idx]) {
+            match = secondaryStops[idx];
+          }
+          if (match) {
+            itemSources.push({
+              ...dirObj.sources[1],
+              stop_seq: match.seq,
+              stop_id: match.stop_id
+            });
+          }
+        }
+
         const opt = document.createElement('option');
-        opt.value = JSON.stringify({ seq: st.seq, stop_id: st.stop_id, name: st.name });
+        opt.value = JSON.stringify({
+          route: dirObj.route,
+          dest_name: dirObj.dest_name,
+          stop_name: st.name,
+          sources: itemSources
+        });
         opt.textContent = `${st.seq}. ${st.name}`;
         stopSelect.appendChild(opt);
       });
 
-      await previewNext3Etas();
+      await previewNext3(panel);
     } catch (e) {
       stopSelect.innerHTML = '<option value="">讀取站點失敗，請重試</option>';
     }
   }
 
-  async function fetchNext3Etas(routeItem) {
-    const { company, route, bound, service_type, stop_id } = routeItem;
-    const url = company === 'KMB'
-      ? `https://data.etabus.gov.hk/v1/transport/kmb/eta/${stop_id}/${route}/${service_type}`
-      : `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${stop_id}/${route}`;
+  async function fetchSingleSourceEtas(src) {
+    const url = src.company === 'KMB'
+      ? `https://data.etabus.gov.hk/v1/transport/kmb/eta/${src.stop_id}/${src.route}/${src.service_type}`
+      : `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${src.stop_id}/${src.route}`;
 
     const res = await fetch(url);
     const json = await res.json();
@@ -342,7 +439,7 @@
     const valid = [];
 
     for (const r of rows) {
-      if (r.dir !== bound || !r.eta) continue;
+      if (r.dir !== src.bound || !r.eta) continue;
       const etaMs = Date.parse(r.eta);
       if (isNaN(etaMs)) continue;
       const diffMins = (etaMs - now) / 60000;
@@ -351,41 +448,57 @@
         const hh = String(d.getHours()).padStart(2, '0');
         const mm = String(d.getMinutes()).padStart(2, '0');
         valid.push({
+          company: src.company,
           minsLeft: Math.max(0, Math.round(diffMins)),
           clock: `${hh}:${mm}`,
           remark: r.rmk_tc || ''
         });
       }
     }
-    valid.sort((a, b) => a.minsLeft - b.minsLeft);
-    return valid.slice(0, 3);
+    return valid;
   }
 
-  async function previewNext3Etas() {
-    const boundVal = document.getElementById('boundSelect').value;
-    const stopVal = document.getElementById('stopSelect').value;
-    const box = document.getElementById('next3Container');
-    if (!boundVal || !stopVal) return;
+  async function fetchMergedNext3(routeItem) {
+    const sources = routeItem.sources || [{
+      company: routeItem.company || 'KMB',
+      route: routeItem.route,
+      bound: routeItem.bound,
+      service_type: routeItem.service_type || '1',
+      stop_id: routeItem.stop_id
+    }];
 
-    box.innerHTML = '<span class="hint">查詢接下來 3 班班次中...</span>';
+    const results = await Promise.all(
+      sources.map(src => fetchSingleSourceEtas(src).catch(() => []))
+    );
+    const merged = results.flat();
+    merged.sort((a, b) => a.minsLeft - b.minsLeft);
+    return merged.slice(0, 3);
+  }
+
+  async function previewNext3(panel) {
+    const stopVal = document.getElementById(`stopSelect_${panel}`).value;
+    const box = document.getElementById(`next3_${panel}`);
+    if (!stopVal) return;
+
+    box.innerHTML = '<span class="hint">查詢九巴／城巴接下來 3 班班次中...</span>';
     try {
-      const bObj = JSON.parse(boundVal);
-      const sObj = JSON.parse(stopVal);
-      const list = await fetchNext3Etas({ ...bObj, stop_id: sObj.stop_id });
+      const item = JSON.parse(stopVal);
+      const list = await fetchMergedNext3(item);
 
       if (!list.length) {
         box.innerHTML = '<span class="hint">目前暫無即將到站的班次資料。</span>';
         return;
       }
 
-      box.innerHTML = list.map((item, idx) => `
+      box.innerHTML = list.map((b, idx) => `
         <div class="eta-row">
           <div>
-            <span style="font-size:0.82rem; color:#64748b;">第 ${idx + 1} 班</span>
-            <span class="eta-mins">還有 ${item.minsLeft} 分鐘</span>
-            ${item.remark ? `<span class="hint">(${item.remark})</span>` : ''}
+            <span style="font-size:0.8rem; color:#64748b;">第 ${idx + 1} 班</span>
+            <span class="badge ${b.company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${b.company === 'KMB' ? '九巴' : '城巴'}</span>
+            <span class="eta-mins">還有 ${b.minsLeft} 分鐘</span>
+            ${b.remark ? `<span class="hint">(${b.remark})</span>` : ''}
           </div>
-          <div class="eta-clock">預計 ${item.clock} 到達</div>
+          <div class="eta-clock">預計 ${b.clock} 到達</div>
         </div>
       `).join('');
     } catch (e) {
@@ -393,93 +506,59 @@
     }
   }
 
-  function getCurrentDropdownRoute() {
-    const boundVal = document.getElementById('boundSelect').value;
-    const stopVal = document.getElementById('stopSelect').value;
-    if (!boundVal || !stopVal) return null;
-    const bObj = JSON.parse(boundVal);
-    const sObj = JSON.parse(stopVal);
-    return {
-      company: bObj.company,
-      route: bObj.route,
-      bound: bObj.bound,
-      service_type: bObj.service_type,
-      stop_seq: sObj.seq,
-      stop_id: sObj.stop_id,
-      stop_name: sObj.name,
-      dest_name: bObj.dest_name
-    };
+  function addRouteToPanel(panel) {
+    const stopVal = document.getElementById(`stopSelect_${panel}`).value;
+    if (!stopVal) return showBox(panel, '請先選擇方向與上車站點', false);
+
+    const item = JSON.parse(stopVal);
+    const primaryStopId = item.sources[0].stop_id;
+    const primaryBound = item.sources[0].bound;
+
+    const exists = panelRoutes[panel].some(r => {
+      const rStop = r.sources ? r.sources[0].stop_id : r.stop_id;
+      const rBound = r.sources ? r.sources[0].bound : r.bound;
+      return r.route === item.route && rBound === primaryBound && rStop === primaryStopId;
+    });
+    if (exists) return showBox(panel, `此路線與站點已在清單 ${panel} 中`, false);
+
+    panelRoutes[panel].push(item);
+    localStorage.setItem(`panel_routes_${panel}`, JSON.stringify(panelRoutes[panel]));
+    renderPanelList(panel);
+    showBox(panel, `✅ 已加入清單 ${panel}：${item.route} 號（${item.stop_name}）`, true);
   }
 
-  function isDuplicate(list, item) {
-    return list.some(r =>
-      r.company === item.company && r.route === item.route && r.bound === item.bound && r.stop_id === item.stop_id
-    );
+  function removeRouteFromPanel(panel, idx) {
+    panelRoutes[panel].splice(idx, 1);
+    localStorage.setItem(`panel_routes_${panel}`, JSON.stringify(panelRoutes[panel]));
+    renderPanelList(panel);
   }
 
-  function addToLiveList() {
-    const item = getCurrentDropdownRoute();
-    if (!item) return showBox('liveStatus', '請先選擇方向與上車站點', false);
-    if (isDuplicate(liveRoutes, item)) return showBox('liveStatus', '此路線已在清單 A（即時監控）中', false);
+  function renderPanelList(panel) {
+    const list = panelRoutes[panel];
+    document.getElementById(`count_${panel}`).textContent = list.length;
+    const el = document.getElementById(`list_${panel}`);
+    if (!list.length) {
+      el.innerHTML = panel === 'A'
+        ? '<div class="hint">尚未加入路線（若未加入，按開始監控會直接追蹤上方所選站點）。</div>'
+        : '<div class="hint">尚未加入背景監控路線，請先在清單 B 上方選好路線與停車站後按加入。</div>';
+      return;
+    }
 
-    liveRoutes.push(item);
-    localStorage.setItem('live_routes', JSON.stringify(liveRoutes));
-    renderLiveList();
-    showBox('liveStatus', `✅ 已加入清單 A：${item.company === 'KMB' ? '九巴' : '城巴'} ${item.route} 號`, true);
-  }
-
-  function addToAutoList() {
-    const item = getCurrentDropdownRoute();
-    if (!item) return showBox('status', '請先選擇方向與上車站點', false);
-    if (isDuplicate(autoRoutes, item)) return showBox('status', '此路線已在清單 B（背景監控）中', false);
-
-    autoRoutes.push(item);
-    localStorage.setItem('auto_routes', JSON.stringify(autoRoutes));
-    renderAutoList();
-    showBox('status', `✅ 已加入清單 B：${item.company === 'KMB' ? '九巴' : '城巴'} ${item.route} 號（記得按下方儲存按鈕同步）`, true);
-  }
-
-  function removeLiveRoute(idx) {
-    liveRoutes.splice(idx, 1);
-    localStorage.setItem('live_routes', JSON.stringify(liveRoutes));
-    renderLiveList();
-  }
-
-  function removeAutoRoute(idx) {
-    autoRoutes.splice(idx, 1);
-    localStorage.setItem('auto_routes', JSON.stringify(autoRoutes));
-    renderAutoList();
-  }
-
-  function renderRouteCards(list, removeFnName) {
-    return list.map((r, idx) => `
-      <div class="route-item">
-        <div>
+    el.innerHTML = list.map((r, idx) => {
+      const srcs = r.sources || [{ company: r.company || 'KMB' }];
+      const badgeHtml = srcs.length > 1
+        ? '<span class="badge badge-joint">九巴＋城巴</span>'
+        : `<span class="badge ${srcs[0].company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${srcs[0].company === 'KMB' ? '九巴' : '城巴'}</span>`;
+      return `
+        <div class="route-item">
           <div>
-            <span class="badge ${r.company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${r.company === 'KMB' ? '九巴' : '城巴'}</span>
-            <strong>${r.route} 號</strong> → 往${r.dest_name || ''}
+            <div>${badgeHtml}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
+            <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
           </div>
-          <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
+          <button type="button" class="del-btn" onclick="removeRouteFromPanel('${panel}', ${idx})">移除</button>
         </div>
-        <button type="button" class="del-btn" onclick="${removeFnName}(${idx})">移除</button>
-      </div>
-    `).join('');
-  }
-
-  function renderLiveList() {
-    document.getElementById('liveCount').textContent = liveRoutes.length;
-    const el = document.getElementById('liveRouteList');
-    el.innerHTML = liveRoutes.length
-      ? renderRouteCards(liveRoutes, 'removeLiveRoute')
-      : '<div class="hint">尚未加入即時監控路線（若未加入，按開始監控會追蹤上方所選路線）。</div>';
-  }
-
-  function renderAutoList() {
-    document.getElementById('autoCount').textContent = autoRoutes.length;
-    const el = document.getElementById('autoRouteList');
-    el.innerHTML = autoRoutes.length
-      ? renderRouteCards(autoRoutes, 'removeAutoRoute')
-      : '<div class="hint">尚未加入背景監控路線，請在上方選好路線後按「➕ 加入背景監控」。</div>';
+      `;
+    }).join('');
   }
 
   async function sendBarkDirect(barkKey, title, body, noticeId, isFirst) {
@@ -501,27 +580,28 @@
   async function runLiveCheckOnce() {
     const barkKey = document.getElementById('barkKeyInput').value.trim();
     const alertMins = Number(document.getElementById('alertMins').value) || 20;
-    const targets = liveRoutes.length > 0 ? liveRoutes : (getCurrentDropdownRoute() ? [getCurrentDropdownRoute()] : []);
+    const fallbackVal = document.getElementById('stopSelect_A').value;
+    const targets = panelRoutes.A.length > 0 ? panelRoutes.A : (fallbackVal ? [JSON.parse(fallbackVal)] : []);
 
-    if (!targets.length) return showBox('liveStatus', '請先選擇要監控的路線與車站', false);
+    if (!targets.length) return showBox('A', '請先選擇要監控的路線與停車站', false);
 
-    await previewNext3Etas();
+    await previewNext3('A');
     const nowTime = new Date().toTimeString().slice(0, 5);
     let statusLines = [];
 
     for (const item of targets) {
-      const compLabel = item.company === 'KMB' ? '九巴' : '城巴';
       try {
-        const etas = await fetchNext3Etas(item);
+        const etas = await fetchMergedNext3(item);
         if (!etas.length) {
-          statusLines.push(`${compLabel}${item.route}：暫無班次`);
+          statusLines.push(`${item.route} 號（${item.stop_name}）：暫無班次`);
           continue;
         }
         const first = etas[0];
-        statusLines.push(`${compLabel}${item.route}：還有 ${first.minsLeft} 分鐘（${first.clock} 到達）`);
+        const compLabel = first.company === 'KMB' ? '九巴' : '城巴';
+        statusLines.push(`${item.route} 號（${item.stop_name}）：[${compLabel}] 還有 ${first.minsLeft} 分鐘（${first.clock} 到達）`);
 
         if (first.minsLeft <= alertMins) {
-          const noticeId = `${item.company}-${item.route}-${first.clock.replace(':', '')}`;
+          const noticeId = `${first.company}-${item.route}-${first.clock.replace(':', '')}`;
           const isFirst = !liveNotifiedSet.has(noticeId);
           liveNotifiedSet.add(noticeId);
 
@@ -531,11 +611,11 @@
           await sendBarkDirect(barkKey, title, body, noticeId, isFirst);
         }
       } catch (e) {
-        statusLines.push(`${compLabel}${item.route} 查詢異常：${e.message}`);
+        statusLines.push(`${item.route} 號查詢異常：${e.message}`);
       }
     }
 
-    showBox('liveStatus', `🟢 清單 A 即時監控中（上次檢查 ${nowTime}，門檻 ≤${alertMins} 分鐘）\n` + statusLines.join('\n'), true);
+    showBox('A', `🟢 清單 A 即時監控中（上次檢查 ${nowTime}，門檻 ≤${alertMins} 分鐘）\n` + statusLines.join('\n'), true);
   }
 
   async function toggleLiveMonitor() {
@@ -545,13 +625,13 @@
       liveTimer = null;
       btn.textContent = '▶️ 開始即時監控（清單 A）';
       btn.className = 'live-btn';
-      showBox('liveStatus', '⏹️ 已停止即時監控。', true);
+      showBox('A', '⏹️ 已停止清單 A 即時監控。', true);
       return;
     }
 
     const barkKey = document.getElementById('barkKeyInput').value.trim();
-    if (!barkKey) return showBox('liveStatus', '請先填入 Bark App 的專屬 Key', false);
-    if (barkKey.startsWith('github_pat_')) return showBox('liveStatus', '這裡請填 Bark Key，不是 GitHub Token（github_pat_ 開頭）', false);
+    if (!barkKey) return showBox('A', '請先填入 Bark App 的專屬 Key', false);
+    if (barkKey.startsWith('github_pat_')) return showBox('A', '這裡請填 Bark Key，不是 GitHub Token（github_pat_ 開頭）', false);
     localStorage.setItem('bark_key', barkKey);
 
     btn.textContent = '⏹️ 停止即時監控（清單 A）';
@@ -593,8 +673,8 @@
   async function saveAutoToGitHub() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showBox('status', '請先填寫 GitHub Repo 與 Token', false);
-    if (!autoRoutes.length) return showBox('status', '請先在上方按「➕ 加入背景監控」加入至少一條路線', false);
+    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
+    if (!panelRoutes.B.length) return showBox('B', '請先在清單 B 選擇路線與停車站並按加入', false);
 
     localStorage.setItem('gh_repo', repo);
     localStorage.setItem('gh_token', token);
@@ -614,7 +694,7 @@
       start_minute: mm,
       duration_minutes: duration,
       weekdays_only: weekdaysOnly,
-      routes: autoRoutes
+      routes: panelRoutes.B
     };
 
     const workflowYaml = `name: KMB & CTB Bus ETA Tracker
@@ -649,12 +729,12 @@ jobs:
 
     try {
       document.getElementById('saveBtn').disabled = true;
-      showBox('status', '正在同步清單 B 與每天自動排程到雲端...', true);
-      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${autoRoutes.length} auto routes`);
+      showBox('B', '正在同步清單 B 路線與每天自動排程到雲端...', true);
+      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${panelRoutes.B.length} list-B routes`);
       await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update schedule: ${hh}:${String(mm).padStart(2,'0')} HKT`);
-      showBox('status', `✅ 清單 B 已儲存（共 ${autoRoutes.length} 條路線）！每天 ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} 自動在背景推播，鎖屏也能收到倒數。`, true);
+      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個停車站項目）！每天 ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} 自動在背景推播，鎖屏也能收到倒數。`, true);
     } catch (e) {
-      showBox('status', e.message, false);
+      showBox('B', e.message, false);
     } finally {
       document.getElementById('saveBtn').disabled = false;
     }
@@ -663,7 +743,7 @@ jobs:
   async function triggerAutoNow() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showBox('status', '請先填寫 GitHub Repo 與 Token', false);
+    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
 
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
@@ -676,9 +756,9 @@ jobs:
         body: JSON.stringify({ ref: 'main' })
       });
       if (!res.ok) throw new Error('觸發失敗，請確認 Token 有效且具備 Workflows 權限');
-      showBox('status', '🚀 已啟動清單 B 雲端監控！現在可以按電源鍵鎖定螢幕，約 15-30 秒後鎖定畫面就會收到倒數通知。', true);
+      showBox('B', '🚀 已啟動清單 B 雲端監控！現在可以按電源鍵鎖定螢幕，約 15-30 秒後鎖定畫面就會收到倒數通知。', true);
     } catch (e) {
-      showBox('status', e.message, false);
+      showBox('B', e.message, false);
     }
   }
 </script>
