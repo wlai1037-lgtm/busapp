@@ -2,13 +2,26 @@ name: KMB & CTB Bus ETA Tracker
 
 on:
   schedule:
-    - cron: '40 1 * * 1-5'
+    - cron: '0 10 * * 1-5'
   workflow_dispatch:
+    inputs:
+      routes_json:
+        description: '清單 A 臨時路線 JSON'
+        required: false
+        default: ''
+      alert_within_minutes:
+        description: '倒數門檻（分鐘）'
+        required: false
+        default: ''
+      duration_minutes:
+        description: '持續監控（分鐘）'
+        required: false
+        default: ''
 
 jobs:
   track-bus:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,4 +38,7 @@ jobs:
         env:
           TZ: Asia/Hong_Kong
           BARK_KEY: ${{ secrets.BARK_KEY }}
+          OVERRIDE_ROUTES_JSON: ${{ inputs.routes_json }}
+          OVERRIDE_ALERT_MINS: ${{ inputs.alert_within_minutes }}
+          OVERRIDE_DURATION_MINS: ${{ inputs.duration_minutes }}
         run: python tracker.py
