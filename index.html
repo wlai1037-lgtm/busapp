@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>巴士到站追蹤設定（九巴／城巴）</title>
+  <style>
+    :root { --primary: #e11d48; --ctb: #eab308; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+    .container { max-width: 500px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 16px; }
+    h1 { font-size: 1.2rem; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+    label { display: block; font-size: 0.88rem; font-weight: 600; margin: 12px 0 6px; color: #334155; }
+    input, select, button { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.98rem; box-sizing: border-box; }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; margin-top: 14px; cursor: pointer; }
+    button:disabled { opacity: 0.6; }
+    .add-btn { background: #0284c7; }
+    .secondary-btn { background: #334155; margin-top: 10px; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .hint { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+    .route-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; margin-right: 6px; }
+    .badge-kmb { background: #fee2e2; color: #b91c1c; }
+    .badge-ctb { background: #fef9c3; color: #a16207; }
+    .del-btn { width: auto; padding: 6px 12px; margin: 0; background: #ef4444; font-size: 0.85rem; }
+    #status { margin-top: 14px; font-size: 0.9rem; padding: 10px; border-radius: 8px; display: none; }
+    .ok { background: #dcfce7; color: #166534; display: block !important; }
+    .err { background: #fee2e2; color: #991b1b; display: block !important; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>➕ 新增候選巴士路線</h1>
+
+    <div class="row">
+      <div style="flex:1.1">
+        <label>巴士公司</label>
+        <select id="companySelect" onchange="searchRoute()">
+          <option value="KMB">九巴 (KMB)</option>
+          <option value="CTB">城巴 (CTB)</option>
+        </select>
+      </div>
+      <div style="flex:1.2">
+        <label>路線號碼</label>
+        <input id="routeInput" type="text" placeholder="如 26 / 969" value="26" />
+      </div>
+      <div style="flex:0.9; display:flex; align-items:flex-end;">
+        <button type="button" style="margin-top:0" onclick="searchRoute()">查詢</button>
+      </div>
+    </div>
+
+    <label>選擇方向</label>
+    <select id="boundSelect" onchange="loadStops()">
+      <option value="">請按查詢...</option>
+    </select>
+
+    <label>選擇上車站點</label>
+    <select id="stopSelect">
+      <option value="">請先選擇方向...</option>
+    </select>
+
+    <button type="button" class="add-btn" onclick="addRouteToList()">加入候選追蹤清單</button>
+  </div>
+
+  <div class="card">
+    <h1>📋 目前監控的候選路線（<span id="routeCount">0</span>）</h1>
+    <div id="routeList">
+      <div class="hint">尚未加入任何路線，請從上方搜尋並加入。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h1>⏰ 監控時段與倒數門檻</h1>
+    <div class="row">
+      <div>
+        <label>開始監控時間（香港時間）</label>
+        <input id="startTime" type="time" value="18:00" />
+      </div>
+      <div>
+        <label>監控持續時間（分鐘）</label>
+        <input id="duration" type="number" min="5" max="60" value="45" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>到站前幾分鐘開始倒數</label>
+        <input id="alertMins" type="number" min="5" max="45" value="20" />
+      </div>
+      <div>
+        <label>執行日子</label>
+        <select id="weekdaysOnly">
+          <option value="true">星期一至五（平日）</option>
+          <option value="false">每天（星期一至日）</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h1>🔑 GitHub 連線設定</h1>
+    <label>GitHub 使用者名稱 / Repo 名稱</label>
+    <input id="repoPath" type="text" placeholder="例如：wlai1037-lgtm/busapp" />
+    <label>GitHub Personal Access Token</label>
+    <input id="ghToken" type="password" placeholder="github_pat_..." />
+
+    <button id="saveBtn" onclick="saveToGitHub()">儲存並更新雲端排程</button>
+    <button type="button" class="secondary-btn" onclick="triggerNow()">立即手動測試執行一次</button>
+    <div id="status"></div>
+  </div>
+</div>
+
+<script>
+  let selectedRoutes = [];
+
+  window.onload = async () => {
+    const repo = localStorage.getItem('gh_repo') || '';
+    const token = localStorage.getItem('gh_token') || '';
+    document.getElementById('repoPath').value = repo;
+    document.getElementById('ghToken').value = token;
+
+    if (repo && token) {
+      await loadExistingConfigFromGitHub(repo, token);
+    }
+    renderRouteList();
+    await searchRoute();
+  };
+
+  function showStatus(msg, isOk = true) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.className = isOk ? 'ok' : 'err';
+  }
+
+  async function loadExistingConfigFromGitHub(repo, token) {
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, {
+        headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+      const cfg = JSON.parse(decoded);
+
+      if (Array.isArray(cfg.routes)) selectedRoutes = cfg.routes;
+      if (cfg.start_hour !== undefined && cfg.start_minute !== undefined) {
+        document.getElementById('startTime').value =
+          `${String(cfg.start_hour).padStart(2, '0')}:${String(cfg.start_minute).padStart(2, '0')}`;
+      }
+      if (cfg.duration_minutes) document.getElementById('duration').value = cfg.duration_minutes;
+      if (cfg.alert_within_minutes) document.getElementById('alertMins').value = cfg.alert_within_minutes;
+      if (cfg.weekdays_only !== undefined) document.getElementById('weekdaysOnly').value = String(cfg.weekdays_only);
+    } catch (e) {
+      console.warn('讀取現有設定略過：', e);
+    }
+  }
+
+  async function searchRoute() {
+    const company = document.getElementById('companySelect').value;
+    const route = document.getElementById('routeInput').value.trim().toUpperCase();
+    if (!route) return;
+
+    const boundSelect = document.getElementById('boundSelect');
+    boundSelect.innerHTML = '<option>載入方向中...</option>';
+
+    try {
+      if (company === 'KMB') {
+        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/`);
+        const json = await res.json();
+        const matches = json.data.filter(r => r.route === route);
+        if (!matches.length) {
+          boundSelect.innerHTML = '<option value="">找不到此九巴路線</option>';
+          return;
+        }
+        boundSelect.innerHTML = '';
+        matches.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = JSON.stringify({
+            company: 'KMB', route: m.route, bound: m.bound,
+            service_type: m.service_type, dest_name: m.dest_tc
+          });
+          opt.textContent = `往 ${m.dest_tc}（由 ${m.orig_tc} 開出，班次 ${m.service_type}）`;
+          boundSelect.appendChild(opt);
+        });
+      } else {
+        const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${route}`);
+        const json = await res.json();
+        const d = json.data;
+        if (!d || !d.route) {
+          boundSelect.innerHTML = '<option value="">找不到此城巴路線</option>';
+          return;
+        }
+        boundSelect.innerHTML = '';
+        const dirs = [
+          { bound: 'O', orig: d.orig_tc, dest: d.dest_tc },
+          { bound: 'I', orig: d.dest_tc, dest: d.orig_tc }
+        ];
+        dirs.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = JSON.stringify({
+            company: 'CTB', route: d.route, bound: item.bound,
+            service_type: '1', dest_name: item.dest
+          });
+          opt.textContent = `往 ${item.dest}（由 ${item.orig} 開出）`;
+          boundSelect.appendChild(opt);
+        });
+      }
+      await loadStops();
+    } catch (e) {
+      showStatus('讀取路線失敗：' + e.message, false);
+    }
+  }
+
+  async function loadStops() {
+    const val = document.getElementById('boundSelect').value;
+    if (!val) return;
+    const { company, route, bound, service_type } = JSON.parse(val);
+    const stopSelect = document.getElementById('stopSelect');
+    stopSelect.innerHTML = '<option>載入車站列表中...</option>';
+
+    try {
+      if (company === 'KMB') {
+        const [routeStopsRes, allStopsRes] = await Promise.all([
+          fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${route}/${bound}/${service_type}`).then(r => r.json()),
+          fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop`).then(r => r.json())
+        ]);
+        const stopMap = {};
+        allStopsRes.data.forEach(s => { stopMap[s.stop] = s.name_tc; });
+
+        stopSelect.innerHTML = '';
+        routeStopsRes.data.forEach(rs => {
+          const name = stopMap[rs.stop] || rs.stop;
+          const opt = document.createElement('option');
+          opt.value = JSON.stringify({ seq: Number(rs.seq), stop_id: rs.stop, name });
+          opt.textContent = `${rs.seq}. ${name}`;
+          stopSelect.appendChild(opt);
+        });
+      } else {
+        const dirWord = bound === 'O' ? 'outbound' : 'inbound';
+        const rsRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${route}/${dirWord}`).then(r => r.json());
+        const stops = rsRes.data || [];
+        if (!stops.length) {
+          stopSelect.innerHTML = '<option value="">此方向無站點資料（可能為單向路線）</option>';
+          return;
+        }
+        const details = await Promise.all(
+          stops.map(s =>
+            fetch(`https://rt.data.gov.hk/v2/transport/citybus/stop/${s.stop}`)
+              .then(r => r.json())
+              .then(j => ({ seq: s.seq, stop_id: s.stop, name: j.data?.name_tc || s.stop }))
+          )
+        );
+        stopSelect.innerHTML = '';
+        details.forEach(st => {
+          const opt = document.createElement('option');
+          opt.value = JSON.stringify({ seq: Number(st.seq), stop_id: st.stop_id, name: st.name });
+          opt.textContent = `${st.seq}. ${st.name}`;
+          stopSelect.appendChild(opt);
+        });
+      }
+    } catch (e) {
+      showStatus('載入車站失敗：' + e.message, false);
+    }
+  }
+
+  function addRouteToList() {
+    const boundVal = document.getElementById('boundSelect').value;
+    const stopVal = document.getElementById('stopSelect').value;
+    if (!boundVal || !stopVal) return showStatus('請先選擇方向與上車站點', false);
+
+    const bObj = JSON.parse(boundVal);
+    const sObj = JSON.parse(stopVal);
+
+    const exists = selectedRoutes.some(r =>
+      r.company === bObj.company && r.route === bObj.route && r.bound === bObj.bound && r.stop_id === sObj.stop_id
+    );
+    if (exists) return showStatus('這條路線與站點已經在候選清單中了', false);
+
+    selectedRoutes.push({
+      company: bObj.company,
+      route: bObj.route,
+      bound: bObj.bound,
+      service_type: bObj.service_type,
+      stop_seq: sObj.seq,
+      stop_id: sObj.stop_id,
+      stop_name: sObj.name,
+      dest_name: bObj.dest_name
+    });
+    renderRouteList();
+    showStatus(`已加入 ${bObj.company === 'KMB' ? '九巴' : '城巴'} ${bObj.route} 號（記得按下方「儲存並更新雲端排程」生效）`, true);
+  }
+
+  function removeRoute(index) {
+    selectedRoutes.splice(index, 1);
+    renderRouteList();
+  }
+
+  function renderRouteList() {
+    const listEl = document.getElementById('routeList');
+    document.getElementById('routeCount').textContent = selectedRoutes.length;
+    if (!selectedRoutes.length) {
+      listEl.innerHTML = '<div class="hint">尚未加入任何路線，請從上方搜尋並加入。</div>';
+      return;
+    }
+    listEl.innerHTML = selectedRoutes.map((r, idx) => `
+      <div class="route-item">
+        <div>
+          <div>
+            <span class="badge ${r.company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${r.company === 'KMB' ? '九巴' : '城巴'}</span>
+            <strong>${r.route} 號</strong> → 往${r.dest_name || ''}
+          </div>
+          <div class="hint" style="margin-top:4px;">上車站：${r.stop_name}</div>
+        </div>
+        <button type="button" class="del-btn" onclick="removeRoute(${idx})">移除</button>
+      </div>
+    `).join('');
+  }
+
+  function toUtf8Base64(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+  }
+
+  async function updateGitHubFile(repo, token, path, contentStr, message) {
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    let sha = undefined;
+    const getRes = await fetch(apiUrl, { headers });
+    if (getRes.ok) {
+      const fileData = await getRes.json();
+      sha = fileData.sha;
+    }
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ message, content: toUtf8Base64(contentStr), sha })
+    });
+    if (!putRes.ok) {
+      const err = await putRes.json();
+      throw new Error(`${path} 更新失敗：${err.message}`);
+    }
+  }
+
+  async function saveToGitHub() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showStatus('請先填寫 GitHub Repo 與 Token', false);
+    if (!selectedRoutes.length) return showStatus('請至少加入一條候選巴士路線', false);
+
+    localStorage.setItem('gh_repo', repo);
+    localStorage.setItem('gh_token', token);
+
+    const [hh, mm] = document.getElementById('startTime').value.split(':').map(Number);
+    const duration = Number(document.getElementById('duration').value);
+    const alertMins = Number(document.getElementById('alertMins').value);
+    const weekdaysOnly = document.getElementById('weekdaysOnly').value === 'true';
+
+    let utcHour = (hh - 8 + 24) % 24;
+    const dayField = weekdaysOnly ? '1-5' : '*';
+    const cronExpr = `${mm} ${utcHour} * * ${dayField}`;
+
+    const configObj = {
+      alert_within_minutes: alertMins,
+      start_hour: hh,
+      start_minute: mm,
+      duration_minutes: duration,
+      weekdays_only: weekdaysOnly,
+      routes: selectedRoutes
+    };
+
+    const workflowYaml = `name: KMB & CTB Bus ETA Tracker
+
+on:
+  schedule:
+    - cron: '${cronExpr}'
+  workflow_dispatch:
+
+jobs:
+  track-bus:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${duration + 15}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Bus Tracker
+        env:
+          TZ: Asia/Hong_Kong
+          BARK_KEY: \${{ secrets.BARK_KEY }}
+        run: python tracker.py
+`;
+
+    try {
+      document.getElementById('saveBtn').disabled = true;
+      showStatus('正在同步多路線設定與排程到 GitHub...', true);
+      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${selectedRoutes.length} bus routes`);
+      await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update schedule: ${hh}:${String(mm).padStart(2,'0')} HKT`);
+      showStatus(`✅ 已儲存 ${selectedRoutes.length} 條路線！每天 ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} 自動啟動監控。`, true);
+    } catch (e) {
+      showStatus(e.message, false);
+    } finally {
+      document.getElementById('saveBtn').disabled = false;
+    }
+  }
+
+  async function triggerNow() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showStatus('請先填寫 GitHub Repo 與 Token', false);
+
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ ref: 'main' })
+      });
+      if (!res.ok) throw new Error('觸發失敗，請確認預設分支為 main 且 Token 有 Workflows 權限');
+      showStatus('🚀 已觸發立即執行！約 15-30 秒後若符合條件就會收到 Bark 通知。', true);
+    } catch (e) {
+      showStatus(e.message, false);
+    }
+  }
+</script>
+</body>
+</html>
