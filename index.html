@@ -103,7 +103,7 @@
   <div class="card">
     <h1>🔑 GitHub 連線設定</h1>
     <label>GitHub 使用者名稱 / Repo 名稱</label>
-    <input id="repoPath" type="text" placeholder="例如：wlai1037-lgtm/busapp" />
+    <input id="repoPath" type="text" value="wlai1037-lgtm/busapp" />
     <label>GitHub Personal Access Token</label>
     <input id="ghToken" type="password" placeholder="github_pat_..." />
 
@@ -118,7 +118,7 @@
   const stopNameCache = {};
 
   window.onload = async () => {
-    const repo = localStorage.getItem('gh_repo') || '';
+    const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
     const token = localStorage.getItem('gh_token') || '';
     document.getElementById('repoPath').value = repo;
     document.getElementById('ghToken').value = token;
@@ -191,7 +191,7 @@
       if (company === 'KMB') {
         const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/`);
         const json = await res.json();
-        const matches = json.data.filter(r => r.route === route);
+        const matches = (json.data || []).filter(r => r.route === route);
         if (!matches.length) {
           boundSelect.innerHTML = '<option value="">找不到此九巴路線</option>';
           stopSelect.innerHTML = '<option value="">無站點資料</option>';
@@ -245,13 +245,13 @@
     stopSelect.innerHTML = '<option value="">正在讀取車站列表，請稍候...</option>';
 
     try {
+      const dirWord = bound === 'O' ? 'outbound' : 'inbound';
       let rawStops = [];
       if (company === 'KMB') {
-        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${route}/${bound}/${service_type}`);
+        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${route}/${dirWord}/${service_type}`);
         const json = await res.json();
         rawStops = json.data || [];
       } else {
-        const dirWord = bound === 'O' ? 'outbound' : 'inbound';
         const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${route}/${dirWord}`);
         const json = await res.json();
         rawStops = json.data || [];
@@ -262,7 +262,6 @@
         return;
       }
 
-      // 逐站並行查詢中文站名，避免一次下載全部站名檔案造成超時
       const details = await Promise.all(
         rawStops.map(async s => {
           const name = await getStopName(company, s.stop);
