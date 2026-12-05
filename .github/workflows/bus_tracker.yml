@@ -8,7 +8,7 @@ on:
 jobs:
   track-bus:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
