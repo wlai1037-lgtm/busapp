@@ -41,4 +41,4 @@ jobs:
           OVERRIDE_ROUTES_JSON: ${{ inputs.routes_json }}
           OVERRIDE_ALERT_MINS: ${{ inputs.alert_within_minutes }}
           OVERRIDE_DURATION_MINS: ${{ inputs.duration_minutes }}
-        run: python tracker.py
+        run: python -u tracker.py
