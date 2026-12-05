@@ -1,0 +1,28 @@
+name: KMB & CTB Bus ETA Tracker
+
+on:
+  schedule:
+    - cron: '0 10 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  track-bus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Bus Tracker
+        env:
+          TZ: Asia/Hong_Kong
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+        run: python tracker.py
