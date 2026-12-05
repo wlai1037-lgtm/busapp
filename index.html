@@ -45,7 +45,7 @@
       </div>
       <div style="flex:1.2">
         <label>路線號碼</label>
-        <input id="routeInput" type="text" placeholder="如 26 / 969" value="26" />
+        <input id="routeInput" type="text" placeholder="如 26 / 27 / 969" value="27" />
       </div>
       <div style="flex:0.9; display:flex; align-items:flex-end;">
         <button type="button" style="margin-top:0" onclick="searchRoute()">查詢</button>
@@ -115,6 +115,7 @@
 
 <script>
   let selectedRoutes = [];
+  const stopNameCache = {};
 
   window.onload = async () => {
     const repo = localStorage.getItem('gh_repo') || '';
@@ -158,13 +159,33 @@
     }
   }
 
+  async function getStopName(company, stopId) {
+    const cacheKey = `${company}_${stopId}`;
+    if (stopNameCache[cacheKey]) return stopNameCache[cacheKey];
+
+    try {
+      const url = company === 'KMB'
+        ? `https://data.etabus.gov.hk/v1/transport/kmb/stop/${stopId}`
+        : `https://rt.data.gov.hk/v2/transport/citybus/stop/${stopId}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      const name = json.data?.name_tc || stopId;
+      stopNameCache[cacheKey] = name;
+      return name;
+    } catch (e) {
+      return stopId;
+    }
+  }
+
   async function searchRoute() {
     const company = document.getElementById('companySelect').value;
     const route = document.getElementById('routeInput').value.trim().toUpperCase();
     if (!route) return;
 
     const boundSelect = document.getElementById('boundSelect');
-    boundSelect.innerHTML = '<option>載入方向中...</option>';
+    const stopSelect = document.getElementById('stopSelect');
+    boundSelect.innerHTML = '<option value="">載入方向中...</option>';
+    stopSelect.innerHTML = '<option value="">等待方向...</option>';
 
     try {
       if (company === 'KMB') {
@@ -173,6 +194,7 @@
         const matches = json.data.filter(r => r.route === route);
         if (!matches.length) {
           boundSelect.innerHTML = '<option value="">找不到此九巴路線</option>';
+          stopSelect.innerHTML = '<option value="">無站點資料</option>';
           return;
         }
         boundSelect.innerHTML = '';
@@ -191,6 +213,7 @@
         const d = json.data;
         if (!d || !d.route) {
           boundSelect.innerHTML = '<option value="">找不到此城巴路線</option>';
+          stopSelect.innerHTML = '<option value="">無站點資料</option>';
           return;
         }
         boundSelect.innerHTML = '';
@@ -219,49 +242,43 @@
     if (!val) return;
     const { company, route, bound, service_type } = JSON.parse(val);
     const stopSelect = document.getElementById('stopSelect');
-    stopSelect.innerHTML = '<option>載入車站列表中...</option>';
+    stopSelect.innerHTML = '<option value="">正在讀取車站列表，請稍候...</option>';
 
     try {
+      let rawStops = [];
       if (company === 'KMB') {
-        const [routeStopsRes, allStopsRes] = await Promise.all([
-          fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${route}/${bound}/${service_type}`).then(r => r.json()),
-          fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop`).then(r => r.json())
-        ]);
-        const stopMap = {};
-        allStopsRes.data.forEach(s => { stopMap[s.stop] = s.name_tc; });
-
-        stopSelect.innerHTML = '';
-        routeStopsRes.data.forEach(rs => {
-          const name = stopMap[rs.stop] || rs.stop;
-          const opt = document.createElement('option');
-          opt.value = JSON.stringify({ seq: Number(rs.seq), stop_id: rs.stop, name });
-          opt.textContent = `${rs.seq}. ${name}`;
-          stopSelect.appendChild(opt);
-        });
+        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${route}/${bound}/${service_type}`);
+        const json = await res.json();
+        rawStops = json.data || [];
       } else {
         const dirWord = bound === 'O' ? 'outbound' : 'inbound';
-        const rsRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${route}/${dirWord}`).then(r => r.json());
-        const stops = rsRes.data || [];
-        if (!stops.length) {
-          stopSelect.innerHTML = '<option value="">此方向無站點資料（可能為單向路線）</option>';
-          return;
-        }
-        const details = await Promise.all(
-          stops.map(s =>
-            fetch(`https://rt.data.gov.hk/v2/transport/citybus/stop/${s.stop}`)
-              .then(r => r.json())
-              .then(j => ({ seq: s.seq, stop_id: s.stop, name: j.data?.name_tc || s.stop }))
-          )
-        );
-        stopSelect.innerHTML = '';
-        details.forEach(st => {
-          const opt = document.createElement('option');
-          opt.value = JSON.stringify({ seq: Number(st.seq), stop_id: st.stop_id, name: st.name });
-          opt.textContent = `${st.seq}. ${st.name}`;
-          stopSelect.appendChild(opt);
-        });
+        const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${route}/${dirWord}`);
+        const json = await res.json();
+        rawStops = json.data || [];
       }
+
+      if (!rawStops.length) {
+        stopSelect.innerHTML = '<option value="">此方向無站點資料</option>';
+        return;
+      }
+
+      // 逐站並行查詢中文站名，避免一次下載全部站名檔案造成超時
+      const details = await Promise.all(
+        rawStops.map(async s => {
+          const name = await getStopName(company, s.stop);
+          return { seq: Number(s.seq), stop_id: s.stop, name };
+        })
+      );
+
+      stopSelect.innerHTML = '';
+      details.forEach(st => {
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify({ seq: st.seq, stop_id: st.stop_id, name: st.name });
+        opt.textContent = `${st.seq}. ${st.name}`;
+        stopSelect.appendChild(opt);
+      });
     } catch (e) {
+      stopSelect.innerHTML = '<option value="">讀取站點失敗，請重試</option>';
       showStatus('載入車站失敗：' + e.message, false);
     }
   }
