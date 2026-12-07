@@ -4,6 +4,7 @@
   "start_minute": 40,
   "duration_minutes": 45,
   "weekdays_only": true,
+  "alarm_enabled": true,
   "routes": [
     {
       "route": "23",
