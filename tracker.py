@@ -72,7 +72,7 @@ def get_merged_etas(item: dict):
     return combined[:3]
 
 
-def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool):
+def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool, use_alarm: bool = False):
     if not BARK_KEY:
         raise ValueError("未設定 BARK_KEY 環境變數")
 
@@ -88,6 +88,12 @@ def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool
         "url": stop_url,
         "level": "timeSensitive" if is_first_alert else "passive"
     }
+
+    # 清單 B 開啟鬧鐘且為首次進入門檻時：持續響鈴 30 秒（鬧鐘鈴聲）
+    if use_alarm and is_first_alert:
+        payload["sound"] = "alarm"
+        payload["call"] = "1"
+
     resp = requests.post(url, json=payload, timeout=10)
     resp.raise_for_status()
 
@@ -95,14 +101,15 @@ def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool
 def main():
     cfg = load_config()
 
-    # 若由清單 A 臨時觸發，優先使用傳入的路線與設定，不動到 config.json（清單 B）
     override_routes = os.getenv("OVERRIDE_ROUTES_JSON", "").strip()
     if override_routes:
         routes = json.loads(override_routes)
+        alarm_enabled = False
         print("【模式】清單 A 即時鎖屏雲端監控")
     else:
         routes = cfg.get("routes", [])
-        print("【模式】清單 B 自動背景排程監控")
+        alarm_enabled = bool(cfg.get("alarm_enabled", False))
+        print(f"【模式】清單 B 自動背景排程監控（鬧鐘提醒：{'開啟' if alarm_enabled else '關閉'}）")
 
     if not routes:
         print("候選路線清單為空，結束執行。")
@@ -137,7 +144,6 @@ def main():
                     for e in eta_list:
                         if e["mins_left"] <= alert_within:
                             comp_label = "九巴" if e["company"] == "KMB" else "城巴"
-                            # 固定以「路線+車站ID」作為通知 ID，確保每次更新原地覆蓋同一張卡片
                             notice_id = f"bus-{route}-{primary_stop_id}"
                             is_first = notice_id not in notified_buses
                             notified_buses.add(notice_id)
@@ -146,7 +152,7 @@ def main():
                             remark_str = f"（{e['remark']}）" if e["remark"] else ""
                             dest_str = f"往{dest_name}｜" if dest_name else ""
                             body = f"預計 {e['clock']} 到達｜{dest_str}{stop_name}{remark_str}"
-                            send_bark_update(title, body, notice_id, is_first)
+                            send_bark_update(title, body, notice_id, is_first, use_alarm=alarm_enabled)
                             break
                 else:
                     print(f"[{i+1}/{max_checks}] {route} ({stop_name})：暫無即將到站班次")
