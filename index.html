@@ -155,12 +155,18 @@
       <option value="false">每天（星期一至日）</option>
     </select>
 
+    <label>⏰ 到站前 20 分鐘響鬧鐘提醒（持續響鈴 30 秒）</label>
+    <select id="alarmEnabled">
+      <option value="false">關閉（僅一般通知）</option>
+      <option value="true">開啟（首次進入門檻時響鬧鐘）</option>
+    </select>
+
     <label>GitHub Repo 名稱</label>
     <input id="repoPath" type="text" value="wlai1037-lgtm/busapp" />
     <label>GitHub Personal Access Token（清單 A／B 雲端鎖屏共用）</label>
     <input id="ghToken" type="password" placeholder="github_pat_..." />
 
-    <button id="saveBtn" onclick="saveAutoToGitHub()">💾 儲存清單 B 並更新每天自動排程</button>
+    <button id="saveBtn" onclick="saveAutoToGitHub()">💾 儲存清單 B 設定到雲端</button>
     <button type="button" class="secondary-btn" onclick="triggerAutoNow()">🚀 立即啟動清單 B 雲端監控</button>
     <div id="status_B" class="status-box"></div>
   </div>
@@ -223,6 +229,7 @@
       if (cfg.duration_minutes) document.getElementById('duration').value = cfg.duration_minutes;
       if (cfg.alert_within_minutes) document.getElementById('alertMins').value = cfg.alert_within_minutes;
       if (cfg.weekdays_only !== undefined) document.getElementById('weekdaysOnly').value = String(cfg.weekdays_only);
+      if (cfg.alarm_enabled !== undefined) document.getElementById('alarmEnabled').value = String(cfg.alarm_enabled);
     } catch (e) {}
   }
 
@@ -585,6 +592,7 @@
     const duration = Number(document.getElementById('duration').value);
     const alertMins = Number(document.getElementById('alertMins').value);
     const weekdaysOnly = document.getElementById('weekdaysOnly').value === 'true';
+    const alarmEnabled = document.getElementById('alarmEnabled').value === 'true';
 
     let utcHour = (hh - 8 + 24) % 24;
     const dayField = weekdaysOnly ? '1-5' : '*';
@@ -596,14 +604,15 @@
       start_minute: mm,
       duration_minutes: duration,
       weekdays_only: weekdaysOnly,
+      alarm_enabled: alarmEnabled,
       routes: panelRoutes.B
     };
 
     const workflowYaml = `name: KMB & CTB Bus ETA Tracker
 
 on:
-  schedule:
-    - cron: '${cronExpr}'
+  # schedule:
+  #   - cron: '${cronExpr}'
   workflow_dispatch:
     inputs:
       routes_json:
@@ -647,10 +656,11 @@ jobs:
 
     try {
       document.getElementById('saveBtn').disabled = true;
-      showBox('B', '正在同步清單 B 路線與每天自動排程到雲端...', true);
+      showBox('B', '正在同步清單 B 設定到雲端...', true);
       await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${panelRoutes.B.length} list-B routes`);
-      await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update schedule: ${hh}:${String(mm).padStart(2,'0')} HKT`);
-      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個停車站項目）！每天 ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} 自動在背景推播。`, true);
+      await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update workflow config`);
+      const alarmText = alarmEnabled ? '（已開啟 20 分鐘前鬧鐘提醒）' : '（鬧鐘提醒已關閉）';
+      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個停車站項目）${alarmText}！`, true);
     } catch (e) {
       showBox('B', e.message, false);
     } finally {
