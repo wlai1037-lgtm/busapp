@@ -2,202 +2,590 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>巴士到站追蹤（雙清單鎖屏版）</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>巴士到站追蹤</title>
   <style>
-    :root { --primary: #e11d48; --blue: #0284c7; --green: #16a34a; --purple: #7c3aed; --amber: #d97706; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
-    .container { max-width: 500px; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 16px; }
-    h1 { font-size: 1.12rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
-    .section-tag { font-size: 0.78rem; padding: 3px 8px; border-radius: 6px; font-weight: 700; }
-    .tag-a { background: #e0f2fe; color: #0369a1; }
-    .tag-b { background: #f3e8ff; color: #6d28d9; }
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin: 10px 0 5px; color: #334155; }
-    input, select, button { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box; }
-    button { background: var(--primary); color: #fff; border: none; font-weight: 600; margin-top: 10px; cursor: pointer; }
-    button:disabled { opacity: 0.55; }
+    :root {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --card-sub: #f8fafc;
+      --text: #0f172a;
+      --text-sub: #64748b;
+      --border: #e2e8f0;
+      --input-bg: #f8fafc;
+      --primary: #e11d48;
+      --blue: #007aff;
+      --green: #34c759;
+      --purple: #7c3aed;
+      --amber: #f59e0b;
+      --danger: #ff3b30;
+      --glass: rgba(255, 255, 255, 0.85);
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --card: #1c1c1e;
+        --card-sub: #2c2c2e;
+        --text: #f8fafc;
+        --text-sub: #94a3b8;
+        --border: #333336;
+        --input-bg: #2c2c2e;
+        --glass: rgba(28, 28, 30, 0.88);
+        --shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 0 0 calc(84px + env(safe-area-inset-bottom));
+      line-height: 1.45;
+    }
+
+    /* 頂部導覽列 */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+    }
+    .top-bar-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .app-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stop-pill-btn {
+      width: auto;
+      margin: 0;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: rgba(255, 59, 48, 0.14);
+      color: var(--danger);
+      border: 1px solid rgba(255, 59, 48, 0.25);
+      cursor: pointer;
+    }
+    .stop-pill-btn:active { transform: scale(0.96); }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 14px 16px 0;
+    }
+
+    /* 分頁控制 */
+    .page-view { display: none; animation: fadeIn 0.18s ease; }
+    .page-view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* 卡片 */
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .section-tag {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .tag-a { background: rgba(0, 122, 255, 0.14); color: var(--blue); }
+    .tag-b { background: rgba(124, 58, 237, 0.15); color: var(--purple); }
+    .tag-ok { background: rgba(52, 199, 89, 0.16); color: #16a34a; }
+    .tag-warn { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+
+    /* 表單元素 (16px 防止 iOS 自動放大) */
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin: 12px 0 6px;
+      color: var(--text-sub);
+    }
+    input, select {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus { border-color: var(--blue); }
+
+    button {
+      width: 100%;
+      min-height: 44px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--blue);
+      margin-top: 10px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-search { background: var(--primary); margin-top: 0; }
+    .btn-search-b { background: var(--purple); margin-top: 0; }
     .btn-live-add { background: var(--blue); }
-    .btn-bookmark { background: var(--amber); }
+    .btn-bookmark { background: rgba(245, 158, 11, 0.16); color: #d97706; }
     .btn-auto-add { background: var(--purple); }
-    .live-btn { background: var(--green); }
-    .secondary-btn { background: #475569; }
-    .row { display: flex; gap: 8px; }
+    .btn-launch {
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+      min-height: 50px;
+      font-size: 1rem;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28);
+    }
+    .btn-save {
+      background: linear-gradient(135deg, #7c3aed, #6366f1);
+      min-height: 48px;
+      box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
+    }
+    .btn-secondary { background: var(--card-sub); color: var(--text); border: 1px solid var(--border); }
+
+    .row { display: flex; gap: 8px; align-items: stretch; }
     .row > div { flex: 1; }
-    .hint { font-size: 0.8rem; color: #64748b; margin-top: 5px; line-height: 1.4; }
-    .eta-box { background: #f1f5f9; border-radius: 12px; padding: 11px; margin-top: 10px; }
-    .eta-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #e2e8f0; }
-    .eta-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .eta-mins { font-size: 1rem; font-weight: 700; color: #0f172a; }
-    .eta-clock { font-size: 0.88rem; color: #0284c7; font-weight: 600; }
-    .route-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; margin-right: 4px; }
-    .badge-kmb { background: #fee2e2; color: #b91c1c; }
-    .badge-ctb { background: #fef9c3; color: #a16207; }
-    .badge-joint { background: #dcfce7; color: #15803d; }
-    .del-btn { width: auto; padding: 6px 10px; margin: 0; background: #ef4444; font-size: 0.82rem; }
-    .mini-actions { display: flex; gap: 5px; flex-shrink: 0; }
-    .mini-btn { width: auto; padding: 6px 8px; margin: 0; font-size: 0.78rem; border-radius: 8px; }
-    .mini-eta { background: #0284c7; }
-    .mini-add { background: #16a34a; }
-    .mini-star { background: #d97706; }
-    .mini-del { background: #ef4444; }
-    .tab-bar { display: flex; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 10px; }
-    .tab-btn { flex: 1; margin: 0; padding: 7px 8px; font-size: 0.85rem; background: transparent; color: #475569; border-radius: 8px; }
-    .tab-btn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-    .divider { border-top: 1px dashed #cbd5e1; margin: 14px 0; }
-    .status-box { margin-top: 12px; font-size: 0.88rem; padding: 10px; border-radius: 8px; display: none; line-height: 1.45; white-space: pre-line; }
-    .ok { background: #dcfce7; color: #166534; display: block !important; }
-    .err { background: #fee2e2; color: #991b1b; display: block !important; }
+
+    .hint { font-size: 0.8rem; color: var(--text-sub); margin-top: 6px; line-height: 1.45; }
+
+    /* ETA 到站時間卡片 */
+    .eta-box {
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-top: 12px;
+    }
+    .eta-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .eta-title { font-size: 0.84rem; font-weight: 700; color: var(--text-sub); }
+    .refresh-link {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--blue);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .eta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .eta-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .eta-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .eta-seq { font-size: 0.75rem; color: var(--text-sub); font-weight: 600; min-width: 36px; }
+    .eta-mins-wrap { display: flex; align-items: baseline; gap: 2px; }
+    .eta-num { font-size: 1.25rem; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+    .eta-unit { font-size: 0.78rem; color: var(--text-sub); font-weight: 600; }
+    .eta-clock {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--blue);
+      background: rgba(0, 122, 255, 0.1);
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+
+    /* 路線列表項目 */
+    .route-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 8px;
+      background: var(--card-sub);
+    }
+    .route-main { min-width: 0; flex: 1; }
+    .route-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .route-num { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.01em; }
+    .route-dest { font-size: 0.86rem; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .route-stop { font-size: 0.8rem; color: var(--text-sub); margin-top: 3px; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .badge-kmb { background: rgba(225, 29, 72, 0.14); color: #e11d48; }
+    .badge-ctb { background: rgba(234, 179, 8, 0.2); color: #b45309; }
+    .badge-joint { background: rgba(22, 163, 74, 0.15); color: #16a34a; }
+
+    /* 小操作按鈕 */
+    .mini-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini-btn {
+      width: auto;
+      min-height: 34px;
+      padding: 6px 10px;
+      margin: 0;
+      font-size: 0.78rem;
+      border-radius: 9px;
+      font-weight: 700;
+    }
+    .mini-eta { background: rgba(0, 122, 255, 0.14); color: var(--blue); }
+    .mini-add { background: rgba(52, 199, 89, 0.16); color: #16a34a; }
+    .mini-star { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+    .mini-del { background: rgba(255, 59, 48, 0.14); color: var(--danger); }
+
+    /* 收藏 / 歷史 Segmented Control */
+    .seg-bar {
+      display: flex;
+      gap: 4px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .seg-btn {
+      flex: 1;
+      min-height: 36px;
+      margin: 0;
+      padding: 6px 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: transparent;
+      color: var(--text-sub);
+      border-radius: 9px;
+    }
+    .seg-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    /* 狀態提示框 */
+    .status-box {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 12px 14px;
+      border-radius: 12px;
+      display: none;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+    .ok { background: rgba(52, 199, 89, 0.16); color: #15803d; display: block !important; }
+    .err { background: rgba(255, 59, 48, 0.16); color: #dc2626; display: block !important; }
+    @media (prefers-color-scheme: dark) {
+      .ok { color: #4ade80; }
+      .err { color: #f87171; }
+      .badge-ctb { color: #facc15; }
+      .badge-kmb { color: #fb7185; }
+      .badge-joint { color: #4ade80; }
+    }
+
+    /* 底部原生分頁導覽欄 */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 60;
+      background: var(--glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    }
+    .bottom-nav-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      gap: 6px;
+    }
+    .nav-item {
+      flex: 1;
+      min-height: 46px;
+      margin: 0;
+      padding: 4px 6px;
+      background: transparent;
+      color: var(--text-sub);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 12px;
+    }
+    .nav-icon { font-size: 1.25rem; line-height: 1; }
+    .nav-item.active {
+      color: var(--blue);
+      background: rgba(0, 122, 255, 0.1);
+    }
   </style>
 </head>
 <body>
+
+<!-- 頂部玻璃導覽列 -->
+<header class="top-bar">
+  <div class="top-bar-inner">
+    <div class="app-title">🚌 巴士到站追蹤</div>
+    <button type="button" class="stop-pill-btn" onclick="stopCloudRun('')">⏹️ 停止監控</button>
+  </div>
+</header>
+
 <div class="container">
-  <div id="stopBanner" class="status-box" style="margin-bottom: 14px; font-weight: 600;"></div>
+  <!-- 全域停止結果橫幅 -->
+  <div id="stopBanner" class="status-box" style="margin-top:0; margin-bottom:12px;"></div>
 
-  <!-- ==================== 清單 A：即時鎖屏監控（獨立選路線與停車站） ==================== -->
-  <div class="card">
-    <h1>📡 清單 A：即時監控 <span class="section-tag tag-a">支援鎖屏更新</span></h1>
-
-    <label>輸入巴士路線（自動合併九巴／城巴聯營班次）</label>
-    <div class="row">
-      <div style="flex:2">
-        <input id="routeInput_A" type="text" placeholder="如 27 / 101 / 606 / 798" value="27" />
+  <!-- ==================== 分頁 1：清單 A 即時監控 ==================== -->
+  <section id="page_A" class="page-view active">
+    <!-- 查詢與預覽卡片 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">🔍 查詢路線與班次</h2>
+        <span class="section-tag tag-a">九巴＋城巴聯營</span>
       </div>
-      <div style="flex:1">
-        <button type="button" style="margin-top:0" onclick="searchUnifiedRoute('A')">查詢路線</button>
+
+      <div class="row">
+        <div style="flex:2">
+          <input id="routeInput_A" type="text" placeholder="輸入路線如 27 / 101 / 214" value="27" onkeydown="if(event.key==='Enter') searchUnifiedRoute('A')" />
+        </div>
+        <div style="flex:1">
+          <button type="button" class="btn-search" onclick="searchUnifiedRoute('A')">查詢</button>
+        </div>
       </div>
-    </div>
 
-    <label>選擇方向</label>
-    <select id="boundSelect_A" onchange="loadUnifiedStops('A')">
-      <option value="">載入中...</option>
-    </select>
+      <label>行車方向</label>
+      <select id="boundSelect_A" onchange="loadUnifiedStops('A')">
+        <option value="">載入中...</option>
+      </select>
 
-    <label>選擇清單 A 上車站點</label>
-    <select id="stopSelect_A" onchange="previewNext3('A')">
-      <option value="">請先選擇方向...</option>
-    </select>
+      <label>上車站點</label>
+      <select id="stopSelect_A" onchange="previewNext3('A')">
+        <option value="">請先選擇方向...</option>
+      </select>
 
-    <div class="eta-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <strong id="next3Title_A" style="font-size:0.88rem;">⏱️ 接下來 3 班到站時間（九巴／城巴合併）</strong>
-        <span style="font-size:0.8rem; color:#0284c7; cursor:pointer;" onclick="refreshPreviewA()">↻ 刷新</span>
+      <div class="eta-box">
+        <div class="eta-header">
+          <span id="next3Title_A" class="eta-title">⏱️ 接下來 3 班到站時間</span>
+          <span class="refresh-link" onclick="refreshPreviewA()">↻ 刷新</span>
+        </div>
+        <div id="next3_A" class="hint">選擇站點後顯示接下來 3 班車...</div>
       </div>
-      <div id="next3_A" class="hint">選擇站點後顯示接下來 3 班車...</div>
-    </div>
 
-    <div class="row">
-      <div style="flex:3">
-        <button type="button" class="btn-live-add" onclick="addRouteToPanel('A')">➕ 加入清單 A 監控</button>
-      </div>
-      <div style="flex:2">
-        <button type="button" class="btn-bookmark" onclick="addBookmarkA()">⭐ 收藏路線</button>
-      </div>
-    </div>
-
-    <!-- 常用收藏與歷史記錄 -->
-    <div class="divider"></div>
-    <div class="tab-bar">
-      <button type="button" id="tabBtn_bookmark" class="tab-btn active" onclick="switchQuickTab('bookmark')">⭐ 常用收藏（<span id="count_bm_A">0</span>）</button>
-      <button type="button" id="tabBtn_history" class="tab-btn" onclick="switchQuickTab('history')">🕘 追蹤歷史（<span id="count_hist_A">0</span>）</button>
-    </div>
-    <div id="panel_bookmark_A"></div>
-    <div id="panel_history_A" style="display:none;"></div>
-
-    <div class="divider"></div>
-    <div style="font-weight:700; font-size:0.92rem; margin-bottom:8px;">已加入清單 A 的路線（<span id="count_A">0</span>）</div>
-    <div id="list_A"><div class="hint">尚未加入路線（若未加入，按開始監控會直接追蹤上方所選站點）。</div></div>
-
-    <div class="row">
-      <div>
-        <label>到站前幾分鐘通知</label>
-        <input id="alertMins" type="number" min="1" max="60" value="20" />
-      </div>
-      <div>
-        <label>清單 A 持續監控（分鐘）</label>
-        <input id="liveDuration" type="number" min="5" max="60" value="30" />
+      <div class="row" style="margin-top: 2px;">
+        <div style="flex:3">
+          <button type="button" class="btn-live-add" onclick="addRouteToPanel('A')">➕ 加入即時監控</button>
+        </div>
+        <div style="flex:2">
+          <button type="button" class="btn-bookmark" onclick="addBookmarkA()">⭐ 收藏</button>
+        </div>
       </div>
     </div>
 
-    <button type="button" id="liveCloudBtn" class="live-btn" onclick="triggerLiveCloud()">🚀 開始清單 A 監控（鎖屏持續每30秒更新）</button>
-    <div class="hint">💡 按下後由雲端背景推送，不影響清單 B 排程，可直接按電源鍵鎖屏。</div>
-    <div id="status_A" class="status-box"></div>
-  </div>
-
-  <!-- ==================== 清單 B：每天自動背景排程（獨立選路線與停車站） ==================== -->
-  <div class="card">
-    <h1>🌙 清單 B：每天自動背景排程 <span class="section-tag tag-b">獨立停車站</span></h1>
-
-    <label>輸入巴士路線（自動合併九巴／城巴聯營班次）</label>
-    <div class="row">
-      <div style="flex:2">
-        <input id="routeInput_B" type="text" placeholder="如 26 / 101 / 968" value="26" />
+    <!-- 常用收藏與追蹤歷史 -->
+    <div class="card">
+      <div class="seg-bar">
+        <button type="button" id="tabBtn_bookmark" class="seg-btn active" onclick="switchQuickTab('bookmark')">⭐ 常用收藏（<span id="count_bm_A">0</span>）</button>
+        <button type="button" id="tabBtn_history" class="seg-btn" onclick="switchQuickTab('history')">🕘 追蹤歷史（<span id="count_hist_A">0</span>）</button>
       </div>
-      <div style="flex:1">
-        <button type="button" style="margin-top:0; background:var(--purple);" onclick="searchUnifiedRoute('B')">查詢路線</button>
-      </div>
+      <div id="panel_bookmark_A"></div>
+      <div id="panel_history_A" style="display:none;"></div>
     </div>
 
-    <label>選擇方向</label>
-    <select id="boundSelect_B" onchange="loadUnifiedStops('B')">
-      <option value="">載入中...</option>
-    </select>
-
-    <label>選擇清單 B 上車站點</label>
-    <select id="stopSelect_B" onchange="previewNext3('B')">
-      <option value="">請先選擇方向...</option>
-    </select>
-
-    <div class="eta-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <strong style="font-size:0.88rem;">⏱️ 接下來 3 班到站時間（九巴／城巴合併）</strong>
-        <span style="font-size:0.8rem; color:#7c3aed; cursor:pointer;" onclick="previewNext3('B')">↻ 刷新</span>
+    <!-- 清單 A 啟動面板 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">📡 鎖屏雲端監控（<span id="count_A">0</span>）</h2>
+        <span class="section-tag tag-ok">每 30 秒更新</span>
       </div>
-      <div id="next3_B" class="hint">選擇站點後顯示接下來 3 班車...</div>
+
+      <div id="list_A"><div class="hint">尚未加入路線（若未加入，按下方按鈕會直接追蹤上方所選站點）。</div></div>
+
+      <div class="row">
+        <div>
+          <label>到站前通知（分鐘）</label>
+          <input id="alertMins" type="number" min="1" max="60" value="20" />
+        </div>
+        <div>
+          <label>持續監控（分鐘）</label>
+          <input id="liveDuration" type="number" min="5" max="60" value="30" />
+        </div>
+      </div>
+
+      <button type="button" id="liveCloudBtn" class="btn-launch" onclick="triggerLiveCloud()">🚀 開始清單 A 鎖屏監控</button>
+      <div class="hint">按下後由雲端背景推送，可直接鎖屏；在通知中心點一下即可停止。</div>
+      <div id="status_A" class="status-box"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 分頁 2：清單 B 每日排程 ==================== -->
+  <section id="page_B" class="page-view">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">🌙 清單 B 路線設定</h2>
+        <span class="section-tag tag-b">配合捷徑自動啟動</span>
+      </div>
+
+      <div class="row">
+        <div style="flex:2">
+          <input id="routeInput_B" type="text" placeholder="輸入路線如 23 / 26 / 968" value="26" onkeydown="if(event.key==='Enter') searchUnifiedRoute('B')" />
+        </div>
+        <div style="flex:1">
+          <button type="button" class="btn-search-b" onclick="searchUnifiedRoute('B')">查詢</button>
+        </div>
+      </div>
+
+      <label>行車方向</label>
+      <select id="boundSelect_B" onchange="loadUnifiedStops('B')">
+        <option value="">載入中...</option>
+      </select>
+
+      <label>清單 B 上車站點</label>
+      <select id="stopSelect_B" onchange="previewNext3('B')">
+        <option value="">請先選擇方向...</option>
+      </select>
+
+      <div class="eta-box">
+        <div class="eta-header">
+          <span class="eta-title">⏱️ 接下來 3 班到站時間</span>
+          <span class="refresh-link" style="color:var(--purple);" onclick="previewNext3('B')">↻ 刷新</span>
+        </div>
+        <div id="next3_B" class="hint">選擇站點後顯示接下來 3 班車...</div>
+      </div>
+
+      <button type="button" class="btn-auto-add" onclick="addRouteToPanel('B')">➕ 加入清單 B 排程列表</button>
     </div>
 
-    <button type="button" class="btn-auto-add" onclick="addRouteToPanel('B')">➕ 加入清單 B 背景排程列表</button>
-
-    <div class="divider"></div>
-    <div style="font-weight:700; font-size:0.92rem; margin-bottom:8px;">已加入清單 B 的路線（<span id="count_B">0</span>）</div>
-    <div id="list_B"><div class="hint">尚未加入背景監控路線。</div></div>
-
-    <div class="row">
-      <div>
-        <label>每天自動開始（香港時間）</label>
-        <input id="startTime" type="time" value="18:00" />
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">📋 已儲存的清單 B 路線（<span id="count_B">0</span>）</h2>
       </div>
-      <div>
-        <label>持續監控（分鐘）</label>
-        <input id="duration" type="number" min="5" max="60" value="45" />
+      <div id="list_B"><div class="hint">尚未加入背景監控路線。</div></div>
+
+      <div class="row">
+        <div>
+          <label>記錄時間（參考用）</label>
+          <input id="startTime" type="time" value="09:40" />
+        </div>
+        <div>
+          <label>持續監控（分鐘）</label>
+          <input id="duration" type="number" min="5" max="60" value="45" />
+        </div>
       </div>
+
+      <label>自動執行日子</label>
+      <select id="weekdaysOnly">
+        <option value="true">星期一至五（平日）</option>
+        <option value="false">每天（星期一至日）</option>
+      </select>
+
+      <label>⏰ 到站前 20 分鐘鬧鐘提醒（響鈴 30 秒）</label>
+      <select id="alarmEnabled">
+        <option value="false">關閉（僅一般通知）</option>
+        <option value="true">開啟（首次進入門檻時響鬧鐘）</option>
+      </select>
+
+      <button id="saveBtn" class="btn-save" onclick="saveAutoToGitHub()">💾 儲存清單 B 設定到雲端</button>
+      <button type="button" class="btn-secondary" onclick="triggerAutoNow()">🚀 立即測試啟動清單 B</button>
+      <div class="hint">💡 實際啟動時間由 iPhone「捷徑 → 自動化」準時觸發；修改路線或鬧鐘開關後記得按上方儲存。</div>
+      <div id="status_B" class="status-box"></div>
     </div>
+  </section>
 
-    <label>自動執行日子</label>
-    <select id="weekdaysOnly">
-      <option value="true">星期一至五（平日）</option>
-      <option value="false">每天（星期一至日）</option>
-    </select>
+  <!-- ==================== 分頁 3：雲端設定 ==================== -->
+  <section id="page_S" class="page-view">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">⚙️ GitHub 雲端連線設定</h2>
+        <span id="tokenBadge" class="section-tag tag-warn">未設定 Token</span>
+      </div>
 
-    <label>⏰ 到站前 20 分鐘響鬧鐘提醒（持續響鈴 30 秒）</label>
-    <select id="alarmEnabled">
-      <option value="false">關閉（僅一般通知）</option>
-      <option value="true">開啟（首次進入門檻時響鬧鐘）</option>
-    </select>
+      <label>GitHub Repo 名稱</label>
+      <input id="repoPath" type="text" value="wlai1037-lgtm/busapp" />
 
-    <label>GitHub Repo 名稱</label>
-    <input id="repoPath" type="text" value="wlai1037-lgtm/busapp" />
-    <label>GitHub Personal Access Token（清單 A／B 雲端鎖屏共用）</label>
-    <input id="ghToken" type="password" placeholder="github_pat_..." />
+      <label>GitHub Personal Access Token</label>
+      <input id="ghToken" type="password" placeholder="github_pat_..." />
 
-    <button id="saveBtn" onclick="saveAutoToGitHub()">💾 儲存清單 B 設定到雲端</button>
-    <button type="button" class="secondary-btn" onclick="triggerAutoNow()">🚀 立即啟動清單 B 雲端監控</button>
-    <div id="status_B" class="status-box"></div>
-  </div>
-
+      <button type="button" class="btn-live-add" onclick="saveLocalSettings()">💾 儲存連線設定並同步清單 B</button>
+      <div id="status_S" class="status-box"></div>
+      <div class="hint">Token 只會安全儲存在你這台裝置的瀏覽器本機空間（localStorage），清單 A 與清單 B 共用。</div>
+    </div>
+  </section>
 </div>
+
+<!-- 底部原生 Tab Bar -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <button type="button" id="nav_A" class="nav-item active" onclick="switchPage('A')">
+      <span class="nav-icon">📡</span>
+      <span>即時監控</span>
+    </button>
+    <button type="button" id="nav_B" class="nav-item" onclick="switchPage('B')">
+      <span class="nav-icon">🌙</span>
+      <span>每日排程</span>
+    </button>
+    <button type="button" id="nav_S" class="nav-item" onclick="switchPage('S')">
+      <span class="nav-icon">⚙️</span>
+      <span>雲端設定</span>
+    </button>
+  </div>
+</nav>
 
 <script>
   const panelRoutes = { A: [], B: [] };
@@ -206,6 +594,38 @@
   let activePreviewItemA = null;
   const stopNameCache = {};
   let kmbAllRoutesCache = null;
+
+  function switchPage(page) {
+    ['A', 'B', 'S'].forEach(p => {
+      document.getElementById(`page_${p}`).classList.toggle('active', p === page);
+      document.getElementById(`nav_${p}`).classList.toggle('active', p === page);
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function updateTokenBadge() {
+    const token = document.getElementById('ghToken').value.trim();
+    const badge = document.getElementById('tokenBadge');
+    if (token) {
+      badge.textContent = '已連線';
+      badge.className = 'section-tag tag-ok';
+    } else {
+      badge.textContent = '未設定 Token';
+      badge.className = 'section-tag tag-warn';
+    }
+  }
+
+  async function saveLocalSettings() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showBox('S', '請完整填寫 Repo 與 GitHub Token', false);
+    localStorage.setItem('gh_repo', repo);
+    localStorage.setItem('gh_token', token);
+    updateTokenBadge();
+    await loadExistingAutoConfig(repo, token);
+    renderPanelList('B');
+    showBox('S', '✅ 已儲存連線設定，並成功同步雲端清單 B！', true);
+  }
 
   window.onload = async () => {
     const params = new URLSearchParams(window.location.search);
@@ -223,6 +643,7 @@
     const token = localStorage.getItem('gh_token') || '';
     document.getElementById('repoPath').value = repo;
     document.getElementById('ghToken').value = token;
+    updateTokenBadge();
 
     if (repo && token) {
       await loadExistingAutoConfig(repo, token);
@@ -254,7 +675,7 @@
       : `<span class="badge ${srcs[0].company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${srcs[0].company === 'KMB' ? '九巴' : '城巴'}</span>`;
   }
 
-  // ==================== 常用收藏與歷史記錄功能 ====================
+  // ==================== 常用收藏與歷史記錄 ====================
   function switchQuickTab(tab) {
     document.getElementById('tabBtn_bookmark').classList.toggle('active', tab === 'bookmark');
     document.getElementById('tabBtn_history').classList.toggle('active', tab === 'history');
@@ -265,8 +686,7 @@
   function addBookmarkA() {
     const stopVal = document.getElementById('stopSelect_A').value;
     if (!stopVal) return showBox('A', '請先選擇方向與上車站點再收藏', false);
-    const item = JSON.parse(stopVal);
-    saveBookmarkItem(item);
+    saveBookmarkItem(JSON.parse(stopVal));
   }
 
   function saveBookmarkItem(item) {
@@ -274,8 +694,7 @@
     if (bookmarksA.some(b => itemKey(b) === key)) {
       return showBox('A', `⭐ ${item.route} 號（${item.stop_name}）已在常用收藏中`, false);
     }
-    const cleanItem = { route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources };
-    bookmarksA.unshift(cleanItem);
+    bookmarksA.unshift({ route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources });
     localStorage.setItem('panel_bookmarks_A', JSON.stringify(bookmarksA));
     renderBookmarksA();
     switchQuickTab('bookmark');
@@ -295,11 +714,8 @@
       const key = itemKey(t);
       historyA = historyA.filter(h => itemKey(h) !== key);
       historyA.unshift({
-        route: t.route,
-        dest_name: t.dest_name,
-        stop_name: t.stop_name,
-        sources: t.sources,
-        last_used: timeStr
+        route: t.route, dest_name: t.dest_name, stop_name: t.stop_name,
+        sources: t.sources, last_used: timeStr
       });
     });
     historyA = historyA.slice(0, 15);
@@ -322,7 +738,7 @@
     panelRoutes.A.push({ route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources });
     localStorage.setItem('panel_routes_A', JSON.stringify(panelRoutes.A));
     renderPanelList('A');
-    showBox('A', `✅ 已加入清單 A：${item.route} 號（${item.stop_name}）`, true);
+    showBox('A', `✅ 已加入即時監控：${item.route} 號（${item.stop_name}）`, true);
   }
 
   async function quickPreviewFromSaved(sourceType, idx) {
@@ -338,18 +754,18 @@
     document.getElementById('count_bm_A').textContent = bookmarksA.length;
     const el = document.getElementById('panel_bookmark_A');
     if (!bookmarksA.length) {
-      el.innerHTML = '<div class="hint">尚未收藏常用路線。選好站點後按上方「⭐ 收藏路線」即可加入。</div>';
+      el.innerHTML = '<div class="hint">尚未收藏常用路線。選好站點後按「⭐ 收藏」即可快速查車。</div>';
       return;
     }
     el.innerHTML = bookmarksA.map((r, idx) => `
       <div class="route-item">
-        <div>
-          <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
-          <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
+        <div class="route-main">
+          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${r.route}</span><span class="route-dest">往${r.dest_name || ''}</span></div>
+          <div class="route-stop">📍 ${r.stop_name}</div>
         </div>
         <div class="mini-actions">
-          <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('bm', ${idx})">⏱️ 查</button>
-          <button type="button" class="mini-btn mini-add" onclick="quickAddToListA('bm', ${idx})">➕ 加</button>
+          <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('bm', ${idx})">查班次</button>
+          <button type="button" class="mini-btn mini-add" onclick="quickAddToListA('bm', ${idx})">＋</button>
           <button type="button" class="mini-btn mini-del" onclick="removeBookmarkA(${idx})">✕</button>
         </div>
       </div>
@@ -360,25 +776,25 @@
     document.getElementById('count_hist_A').textContent = historyA.length;
     const el = document.getElementById('panel_history_A');
     if (!historyA.length) {
-      el.innerHTML = '<div class="hint">尚無追蹤歷史。每次啟動清單 A 雲端監控後會自動記錄在此。</div>';
+      el.innerHTML = '<div class="hint">尚無追蹤歷史。每次啟動清單 A 監控後會自動記錄在此。</div>';
       return;
     }
     el.innerHTML = historyA.map((r, idx) => `
       <div class="route-item">
-        <div>
-          <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
-          <div class="hint" style="margin-top:3px;">${r.stop_name} · ${r.last_used || ''}</div>
+        <div class="route-main">
+          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${r.route}</span><span class="route-dest">往${r.dest_name || ''}</span></div>
+          <div class="route-stop">📍 ${r.stop_name} · ${r.last_used || ''}</div>
         </div>
         <div class="mini-actions">
-          <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('hist', ${idx})">⏱️ 查</button>
-          <button type="button" class="mini-btn mini-add" onclick="quickAddToListA('hist', ${idx})">➕ 加</button>
+          <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('hist', ${idx})">查班次</button>
+          <button type="button" class="mini-btn mini-add" onclick="quickAddToListA('hist', ${idx})">＋</button>
           <button type="button" class="mini-btn mini-star" onclick="saveBookmarkItem(historyA[${idx}])">⭐</button>
         </div>
       </div>
-    `).join('') + `<div style="text-align:right; margin-top:4px;"><span style="font-size:0.78rem; color:#ef4444; cursor:pointer;" onclick="clearHistoryA()">🗑️ 清空歷史記錄</span></div>`;
+    `).join('') + `<div style="text-align:right; margin-top:6px;"><span style="font-size:0.8rem; color:var(--danger); font-weight:600; cursor:pointer;" onclick="clearHistoryA()">🗑️ 清空歷史記錄</span></div>`;
   }
 
-  // ==================== 原有核心功能 ====================
+  // ==================== 路線查詢與 ETA ====================
   async function loadExistingAutoConfig(repo, token) {
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, {
@@ -431,7 +847,7 @@
 
     const boundSelect = document.getElementById(`boundSelect_${panel}`);
     const stopSelect = document.getElementById(`stopSelect_${panel}`);
-    boundSelect.innerHTML = '<option value="">同時搜尋九巴／城巴路線中...</option>';
+    boundSelect.innerHTML = '<option value="">搜尋九巴／城巴中...</option>';
     stopSelect.innerHTML = '<option value="">等待方向...</option>';
     document.getElementById(`next3_${panel}`).innerHTML = '<span class="hint">查詢中...</span>';
 
@@ -464,10 +880,10 @@
             ctbData._usedI = true;
           }
         }
-        const compTag = sources.length > 1 ? '九巴＋城巴聯營' : '九巴';
+        const compTag = sources.length > 1 ? '九巴＋城巴' : '九巴';
         directionOptions.push({
           route, orig_name: m.orig_tc, dest_name: m.dest_tc,
-          label: `往 ${m.dest_tc}（由 ${m.orig_tc} 開出｜${compTag}${m.service_type !== '1' ? ' 特別班' + m.service_type : ''}）`,
+          label: `往 ${m.dest_tc}（${compTag}${m.service_type !== '1' ? ' 特別班' + m.service_type : ''}）`,
           sources
         });
       });
@@ -476,14 +892,14 @@
         if (!ctbData._usedO) {
           directionOptions.push({
             route, orig_name: ctbData.orig_tc, dest_name: ctbData.dest_tc,
-            label: `往 ${ctbData.dest_tc}（由 ${ctbData.orig_tc} 開出｜城巴）`,
+            label: `往 ${ctbData.dest_tc}（城巴）`,
             sources: [{ company: 'CTB', route: ctbData.route, bound: 'O', service_type: '1' }]
           });
         }
         if (!ctbData._usedI && ctbData.orig_tc !== ctbData.dest_tc) {
           directionOptions.push({
             route, orig_name: ctbData.dest_tc, dest_name: ctbData.orig_tc,
-            label: `往 ${ctbData.orig_tc}（由 ${ctbData.dest_tc} 開出｜城巴）`,
+            label: `往 ${ctbData.orig_tc}（城巴）`,
             sources: [{ company: 'CTB', route: ctbData.route, bound: 'I', service_type: '1' }]
           });
         }
@@ -599,7 +1015,7 @@
 
   async function renderNext3ToBox(panel, routeItem) {
     const box = document.getElementById(`next3_${panel}`);
-    box.innerHTML = '<span class="hint">查詢接下來 3 班班次中...</span>';
+    box.innerHTML = '<span class="hint">更新班次中...</span>';
     try {
       const list = await fetchMergedNext3(routeItem);
       if (!list.length) {
@@ -608,13 +1024,16 @@
       }
       box.innerHTML = list.map((b, idx) => `
         <div class="eta-row">
-          <div>
-            <span style="font-size:0.8rem; color:#64748b;">第 ${idx + 1} 班</span>
+          <div class="eta-left">
+            <span class="eta-seq">第${idx + 1}班</span>
             <span class="badge ${b.company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${b.company === 'KMB' ? '九巴' : '城巴'}</span>
-            <span class="eta-mins">還有 ${b.minsLeft} 分鐘</span>
-            ${b.remark ? `<span class="hint">(${b.remark})</span>` : ''}
+            <span class="eta-mins-wrap">
+              <span class="eta-num">${b.minsLeft === 0 ? '即將' : b.minsLeft}</span>
+              <span class="eta-unit">${b.minsLeft === 0 ? '到達' : '分鐘'}</span>
+            </span>
+            ${b.remark ? `<span class="hint" style="margin:0;">(${b.remark})</span>` : ''}
           </div>
-          <div class="eta-clock">預計 ${b.clock} 到達</div>
+          <div class="eta-clock">${b.clock}</div>
         </div>
       `).join('');
     } catch (e) {
@@ -628,7 +1047,7 @@
     const item = JSON.parse(stopVal);
     if (panel === 'A') {
       activePreviewItemA = item;
-      document.getElementById('next3Title_A').textContent = '⏱️ 接下來 3 班到站時間（九巴／城巴合併）';
+      document.getElementById('next3Title_A').textContent = '⏱️ 接下來 3 班到站時間';
     }
     await renderNext3ToBox(panel, item);
   }
@@ -668,26 +1087,30 @@
     const el = document.getElementById(`list_${panel}`);
     if (!list.length) {
       el.innerHTML = panel === 'A'
-        ? '<div class="hint">尚未加入路線（若未加入，按開始監控會直接追蹤上方所選站點）。</div>'
-        : '<div class="hint">尚未加入背景監控路線，請先在清單 B 上方選好路線與停車站後按加入。</div>';
+        ? '<div class="hint">尚未加入路線（若未加入，按下方按鈕會直接追蹤上方所選站點）。</div>'
+        : '<div class="hint">尚未加入背景監控路線，請先在上方選好路線與停車站後按加入。</div>';
       return;
     }
 
     el.innerHTML = list.map((r, idx) => `
       <div class="route-item">
-        <div>
-          <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
-          <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
+        <div class="route-main">
+          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${r.route}</span><span class="route-dest">往${r.dest_name || ''}</span></div>
+          <div class="route-stop">📍 ${r.stop_name}</div>
         </div>
-        <button type="button" class="del-btn" onclick="removeRouteFromPanel('${panel}', ${idx})">移除</button>
+        <button type="button" class="mini-btn mini-del" onclick="removeRouteFromPanel('${panel}', ${idx})">移除</button>
       </div>
     `).join('');
   }
 
+  // ==================== 雲端 API 觸發與同步 ====================
   async function triggerLiveCloud() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showBox('A', '請先在下方填入 GitHub Repo 與 Token，才能在鎖屏後由雲端持續更新', false);
+    if (!repo || !token) {
+      switchPage('S');
+      return showBox('S', '請先填寫 GitHub Repo 與 Token，才能啟動鎖屏雲端監控', false);
+    }
 
     const fallbackVal = document.getElementById('stopSelect_A').value;
     const targets = panelRoutes.A.length > 0 ? panelRoutes.A : (fallbackVal ? [JSON.parse(fallbackVal)] : []);
@@ -701,7 +1124,7 @@
 
     try {
       document.getElementById('liveCloudBtn').disabled = true;
-      showBox('A', '正在啟動清單 A 鎖屏雲端監控...', true);
+      showBox('A', '⏳ 正在啟動清單 A 鎖屏雲端監控...', true);
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
         method: 'POST',
         headers: {
@@ -720,10 +1143,10 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || '觸發失敗，請確認已更新 bus_tracker.yml 且 Token 具備 Actions 與 Workflows 權限');
+        throw new Error(err.message || '觸發失敗，請確認 Token 具備 Actions 與 Workflows 權限');
       }
       recordHistoryA(targets);
-      showBox('A', `🚀 清單 A 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n已自動存入追蹤歷史，現在可以安心鎖屏。`, true);
+      showBox('A', `🚀 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n已存入追蹤歷史，現在可以安心鎖屏。`, true);
     } catch (e) {
       showBox('A', e.message, false);
     } finally {
@@ -761,7 +1184,10 @@
   async function saveAutoToGitHub() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
+    if (!repo || !token) {
+      switchPage('S');
+      return showBox('S', '請先填寫 GitHub Repo 與 Token', false);
+    }
     if (!panelRoutes.B.length) return showBox('B', '請先在清單 B 選擇路線與停車站並按加入', false);
 
     localStorage.setItem('gh_repo', repo);
@@ -835,11 +1261,11 @@ jobs:
 
     try {
       document.getElementById('saveBtn').disabled = true;
-      showBox('B', '正在同步清單 B 設定到雲端...', true);
+      showBox('B', '⏳ 正在同步清單 B 設定到雲端...', true);
       await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${panelRoutes.B.length} list-B routes`);
       await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update workflow config`);
-      const alarmText = alarmEnabled ? '（已開啟 20 分鐘前鬧鐘提醒）' : '（鬧鐘提醒已關閉）';
-      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個停車站項目）${alarmText}！`, true);
+      const alarmText = alarmEnabled ? '（已開啟 20 分鐘前鬧鐘）' : '（鬧鐘已關閉）';
+      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個項目）${alarmText}！`, true);
     } catch (e) {
       showBox('B', e.message, false);
     } finally {
@@ -850,7 +1276,10 @@ jobs:
   async function triggerAutoNow() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
+    if (!repo || !token) {
+      switchPage('S');
+      return showBox('S', '請先填寫 GitHub Repo 與 Token', false);
+    }
 
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
@@ -863,7 +1292,7 @@ jobs:
         body: JSON.stringify({ ref: 'main' })
       });
       if (!res.ok) throw new Error('觸發失敗，請確認 Token 有效且具備 Actions 與 Workflows 權限');
-      showBox('B', '🚀 已啟動清單 B 雲端監控！現在可以按電源鍵鎖定螢幕。', true);
+      showBox('B', '🚀 已啟動清單 B 雲端監控！現在可以鎖定螢幕。', true);
     } catch (e) {
       showBox('B', e.message, false);
     }
@@ -877,10 +1306,12 @@ jobs:
     const setBanner = (msg, ok) => {
       banner.textContent = msg;
       banner.className = 'status-box ' + (ok ? 'ok' : 'err');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     if (!token) {
-      setBanner('⚠️ 找不到 GitHub Token，請先在下方填入 Token 後才能停止雲端監控。', false);
+      switchPage('S');
+      setBanner('⚠️ 找不到 GitHub Token，請先在「雲端設定」填入 Token。', false);
       return;
     }
 
