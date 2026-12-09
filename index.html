@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>巴士到站追蹤（雙清單鎖屏版）</title>
   <style>
-    :root { --primary: #e11d48; --blue: #0284c7; --green: #16a34a; --purple: #7c3aed; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; }
+    :root { --primary: #e11d48; --blue: #0284c7; --green: #16a34a; --purple: #7c3aed; --amber: #d97706; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
     .container { max-width: 500px; margin: 0 auto; }
     .card { background: var(--card); border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 16px; }
@@ -19,6 +19,7 @@
     button { background: var(--primary); color: #fff; border: none; font-weight: 600; margin-top: 10px; cursor: pointer; }
     button:disabled { opacity: 0.55; }
     .btn-live-add { background: var(--blue); }
+    .btn-bookmark { background: var(--amber); }
     .btn-auto-add { background: var(--purple); }
     .live-btn { background: var(--green); }
     .secondary-btn { background: #475569; }
@@ -30,7 +31,19 @@
     .eta-row:last-child { border-bottom: none; padding-bottom: 0; }
     .eta-mins { font-size: 1rem; font-weight: 700; color: #0f172a; }
     .eta-clock { font-size: 0.88rem; color: #0284c7; font-weight: 600; }
-    .route-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
+    .route-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; gap: 8px; }
+    .saved-item { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
+    .saved-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .mini-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .mini-btn { width: auto; padding: 5px 8px; margin: 0; font-size: 0.78rem; border-radius: 7px; }
+    .mini-eta { background: #0284c7; }
+    .mini-add { background: #16a34a; }
+    .mini-star { background: #d97706; }
+    .mini-del { background: #ef4444; }
+    .inline-eta { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 0.84rem; display: none; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab-btn { flex: 1; margin: 0; padding: 8px; font-size: 0.86rem; background: #e2e8f0; color: #334155; border-radius: 10px; }
+    .tab-btn.active { background: #0f172a; color: #fff; }
     .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; margin-right: 4px; }
     .badge-kmb { background: #fee2e2; color: #b91c1c; }
     .badge-ctb { background: #fef9c3; color: #a16207; }
@@ -46,7 +59,7 @@
 <div class="container">
   <div id="stopBanner" class="status-box" style="margin-bottom: 14px; font-weight: 600;"></div>
 
-  <!-- ==================== 清單 A：即時鎖屏監控（獨立選路線與停車站） ==================== -->
+  <!-- ==================== 清單 A：即時鎖屏監控（含書籤與歷史紀錄） ==================== -->
   <div class="card">
     <h1>📡 清單 A：即時監控 <span class="section-tag tag-a">支援鎖屏更新</span></h1>
 
@@ -78,7 +91,23 @@
       <div id="next3_A" class="hint">選擇站點後顯示接下來 3 班車...</div>
     </div>
 
-    <button type="button" class="btn-live-add" onclick="addRouteToPanel('A')">➕ 加入清單 A 監控列表</button>
+    <div class="row">
+      <div style="flex:2">
+        <button type="button" class="btn-live-add" onclick="addRouteToPanel('A')">➕ 加入清單 A</button>
+      </div>
+      <div style="flex:1">
+        <button type="button" class="btn-bookmark" onclick="addBookmarkA()">⭐ 收藏</button>
+      </div>
+    </div>
+
+    <!-- 書籤與歷史紀錄分頁 -->
+    <div class="divider"></div>
+    <div class="tabs">
+      <button type="button" id="tabBtn_bm" class="tab-btn active" onclick="switchSavedTab('bm')">⭐ 常用書籤（<span id="bmCount">0</span>）</button>
+      <button type="button" id="tabBtn_hist" class="tab-btn" onclick="switchSavedTab('hist')">🕒 歷史紀錄（<span id="histCount">0</span>）</button>
+    </div>
+    <div id="tabPanel_bm"></div>
+    <div id="tabPanel_hist" style="display:none;"></div>
 
     <div class="divider"></div>
     <div style="font-weight:700; font-size:0.92rem; margin-bottom:8px;">已加入清單 A 的路線（<span id="count_A">0</span>）</div>
@@ -175,6 +204,8 @@
 
 <script>
   const panelRoutes = { A: [], B: [] };
+  let bookmarksA = [];
+  let historyA = [];
   const stopNameCache = {};
   let kmbAllRoutesCache = null;
 
@@ -187,6 +218,8 @@
 
     try { panelRoutes.A = JSON.parse(localStorage.getItem('panel_routes_A') || '[]'); } catch (e) {}
     try { panelRoutes.B = JSON.parse(localStorage.getItem('panel_routes_B') || '[]'); } catch (e) {}
+    try { bookmarksA = JSON.parse(localStorage.getItem('panel_bookmarks_A') || '[]'); } catch (e) {}
+    try { historyA = JSON.parse(localStorage.getItem('panel_history_A') || '[]'); } catch (e) {}
 
     const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
     const token = localStorage.getItem('gh_token') || '';
@@ -199,6 +232,8 @@
 
     renderPanelList('A');
     renderPanelList('B');
+    renderBookmarksA();
+    renderHistoryA();
     await Promise.all([searchUnifiedRoute('A'), searchUnifiedRoute('B')]);
   };
 
@@ -208,6 +243,172 @@
     el.className = 'status-box ' + (isOk ? 'ok' : 'err');
   }
 
+  function itemKey(item) {
+    const s = item.sources ? item.sources[0] : item;
+    return `${item.route}_${s.bound || ''}_${s.stop_id || ''}`;
+  }
+
+  function getBadgeHtml(item) {
+    const srcs = item.sources || [{ company: item.company || 'KMB' }];
+    return srcs.length > 1
+      ? '<span class="badge badge-joint">九巴＋城巴</span>'
+      : `<span class="badge ${srcs[0].company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${srcs[0].company === 'KMB' ? '九巴' : '城巴'}</span>`;
+  }
+
+  // ==================== 書籤與歷史紀錄功能 ====================
+  function switchSavedTab(tab) {
+    document.getElementById('tabBtn_bm').classList.toggle('active', tab === 'bm');
+    document.getElementById('tabBtn_hist').classList.toggle('active', tab === 'hist');
+    document.getElementById('tabPanel_bm').style.display = tab === 'bm' ? 'block' : 'none';
+    document.getElementById('tabPanel_hist').style.display = tab === 'hist' ? 'block' : 'none';
+  }
+
+  function addBookmarkA(customItem = null) {
+    let item = customItem;
+    if (!item) {
+      const stopVal = document.getElementById('stopSelect_A').value;
+      if (!stopVal) return showBox('A', '請先選擇方向與上車站點再收藏', false);
+      item = JSON.parse(stopVal);
+    }
+    const key = itemKey(item);
+    if (bookmarksA.some(b => itemKey(b) === key)) {
+      return showBox('A', `「${item.route} 號（${item.stop_name}）」已在常用書籤中`, false);
+    }
+    const clean = { route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources };
+    bookmarksA.unshift(clean);
+    localStorage.setItem('panel_bookmarks_A', JSON.stringify(bookmarksA));
+    renderBookmarksA();
+    showBox('A', `⭐ 已收藏書籤：${clean.route} 號（${clean.stop_name}）`, true);
+  }
+
+  function removeBookmarkA(idx) {
+    bookmarksA.splice(idx, 1);
+    localStorage.setItem('panel_bookmarks_A', JSON.stringify(bookmarksA));
+    renderBookmarksA();
+  }
+
+  function recordHistoryA(targets) {
+    const now = new Date();
+    const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    targets.forEach(item => {
+      const key = itemKey(item);
+      historyA = historyA.filter(h => itemKey(h) !== key);
+      historyA.unshift({
+        route: item.route,
+        dest_name: item.dest_name,
+        stop_name: item.stop_name,
+        sources: item.sources,
+        last_tracked: timeStr
+      });
+    });
+    historyA = historyA.slice(0, 15);
+    localStorage.setItem('panel_history_A', JSON.stringify(historyA));
+    renderHistoryA();
+  }
+
+  function clearHistoryA() {
+    historyA = [];
+    localStorage.setItem('panel_history_A', '[]');
+    renderHistoryA();
+  }
+
+  function addSavedItemToListA(sourceType, idx) {
+    const item = sourceType === 'bm' ? bookmarksA[idx] : historyA[idx];
+    if (!item) return;
+    const key = itemKey(item);
+    if (panelRoutes.A.some(r => itemKey(r) === key)) {
+      return showBox('A', `此路線與站點已在清單 A 中`, false);
+    }
+    const clean = { route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources };
+    panelRoutes.A.push(clean);
+    localStorage.setItem('panel_routes_A', JSON.stringify(panelRoutes.A));
+    renderPanelList('A');
+    showBox('A', `✅ 已加入清單 A：${clean.route} 號（${clean.stop_name}）`, true);
+  }
+
+  async function toggleInlineEta(sourceType, idx) {
+    const box = document.getElementById(`inline_eta_${sourceType}_${idx}`);
+    if (!box) return;
+    if (box.style.display === 'block') {
+      box.style.display = 'none';
+      return;
+    }
+    const item = sourceType === 'bm' ? bookmarksA[idx] : historyA[idx];
+    box.style.display = 'block';
+    box.innerHTML = '<span class="hint">查詢班次中...</span>';
+    try {
+      const list = await fetchMergedNext3(item);
+      if (!list.length) {
+        box.innerHTML = '<span class="hint">目前暫無即將到站班次。</span>';
+        return;
+      }
+      box.innerHTML = list.map((b, i) => `
+        <div class="eta-row" style="padding:4px 0;">
+          <div>
+            <span style="color:#64748b;">第${i + 1}班</span>
+            <span class="badge ${b.company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${b.company === 'KMB' ? '九巴' : '城巴'}</span>
+            <strong>${b.minsLeft} 分鐘</strong>
+            ${b.remark ? `<span class="hint">(${b.remark})</span>` : ''}
+          </div>
+          <div class="eta-clock">${b.clock}</div>
+        </div>
+      `).join('');
+    } catch (e) {
+      box.innerHTML = '<span class="hint">查詢失敗，請再按一次重試。</span>';
+    }
+  }
+
+  function renderBookmarksA() {
+    document.getElementById('bmCount').textContent = bookmarksA.length;
+    const el = document.getElementById('tabPanel_bm');
+    if (!bookmarksA.length) {
+      el.innerHTML = '<div class="hint">尚未收藏常用路線，選好站點後按「⭐ 收藏」即可快速查看。</div>';
+      return;
+    }
+    el.innerHTML = bookmarksA.map((r, idx) => `
+      <div class="saved-item">
+        <div class="saved-top">
+          <div>
+            <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
+            <div class="hint" style="margin-top:2px;">上車站：${r.stop_name}</div>
+          </div>
+          <div class="mini-actions">
+            <button type="button" class="mini-btn mini-eta" onclick="toggleInlineEta('bm', ${idx})">班次</button>
+            <button type="button" class="mini-btn mini-add" onclick="addSavedItemToListA('bm', ${idx})">＋清單A</button>
+            <button type="button" class="mini-btn mini-del" onclick="removeBookmarkA(${idx})">✕</button>
+          </div>
+        </div>
+        <div id="inline_eta_bm_${idx}" class="inline-eta"></div>
+      </div>
+    `).join('');
+  }
+
+  function renderHistoryA() {
+    document.getElementById('histCount').textContent = historyA.length;
+    const el = document.getElementById('tabPanel_hist');
+    if (!historyA.length) {
+      el.innerHTML = '<div class="hint">尚無追蹤紀錄，按下「開始清單 A 監控」後會自動記錄在這裡。</div>';
+      return;
+    }
+    el.innerHTML = historyA.map((r, idx) => `
+      <div class="saved-item">
+        <div class="saved-top">
+          <div>
+            <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
+            <div class="hint" style="margin-top:2px;">${r.stop_name}｜${r.last_tracked || ''}</div>
+          </div>
+          <div class="mini-actions">
+            <button type="button" class="mini-btn mini-eta" onclick="toggleInlineEta('hist', ${idx})">班次</button>
+            <button type="button" class="mini-btn mini-star" onclick="addBookmarkA(historyA[${idx}])">⭐</button>
+            <button type="button" class="mini-btn mini-add" onclick="addSavedItemToListA('hist', ${idx})">＋清單A</button>
+          </div>
+        </div>
+        <div id="inline_eta_hist_${idx}" class="inline-eta"></div>
+      </div>
+    `).join('') + `<div style="text-align:right; margin-top:4px;"><span style="font-size:0.78rem; color:#ef4444; cursor:pointer;" onclick="clearHistoryA()">🗑️ 清空歷史紀錄</span></div>`;
+  }
+
+  // ==================== 原有路線查詢與雲端同步功能 ====================
   async function loadExistingAutoConfig(repo, token) {
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, {
@@ -459,12 +660,9 @@
     if (!stopVal) return showBox(panel, '請先選擇方向與上車站點', false);
 
     const item = JSON.parse(stopVal);
-    const exists = panelRoutes[panel].some(r => {
-      const rStop = r.sources ? r.sources[0].stop_id : r.stop_id;
-      const rBound = r.sources ? r.sources[0].bound : r.bound;
-      return r.route === item.route && rBound === item.sources[0].bound && rStop === item.sources[0].stop_id;
-    });
-    if (exists) return showBox(panel, `此路線與站點已在清單 ${panel} 中`, false);
+    if (panelRoutes[panel].some(r => itemKey(r) === itemKey(item))) {
+      return showBox(panel, `此路線與站點已在清單 ${panel} 中`, false);
+    }
 
     panelRoutes[panel].push(item);
     localStorage.setItem(`panel_routes_${panel}`, JSON.stringify(panelRoutes[panel]));
@@ -489,21 +687,15 @@
       return;
     }
 
-    el.innerHTML = list.map((r, idx) => {
-      const srcs = r.sources || [{ company: r.company || 'KMB' }];
-      const badgeHtml = srcs.length > 1
-        ? '<span class="badge badge-joint">九巴＋城巴</span>'
-        : `<span class="badge ${srcs[0].company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${srcs[0].company === 'KMB' ? '九巴' : '城巴'}</span>`;
-      return `
-        <div class="route-item">
-          <div>
-            <div>${badgeHtml}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
-            <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
-          </div>
-          <button type="button" class="del-btn" onclick="removeRouteFromPanel('${panel}', ${idx})">移除</button>
+    el.innerHTML = list.map((r, idx) => `
+      <div class="route-item">
+        <div>
+          <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
+          <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
         </div>
-      `;
-    }).join('');
+        <button type="button" class="del-btn" onclick="removeRouteFromPanel('${panel}', ${idx})">移除</button>
+      </div>
+    `).join('');
   }
 
   async function triggerLiveCloud() {
@@ -515,229 +707,4 @@
     const targets = panelRoutes.A.length > 0 ? panelRoutes.A : (fallbackVal ? [JSON.parse(fallbackVal)] : []);
     if (!targets.length) return showBox('A', '請先選擇要監控的路線與停車站', false);
 
-    localStorage.setItem('gh_repo', repo);
-    localStorage.setItem('gh_token', token);
-
-    const alertMins = String(Number(document.getElementById('alertMins').value) || 20);
-    const liveDur = String(Number(document.getElementById('liveDuration').value) || 30);
-
-    try {
-      document.getElementById('liveCloudBtn').disabled = true;
-      showBox('A', '正在啟動清單 A 鎖屏雲端監控...', true);
-      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/vnd.github+json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          ref: 'main',
-          inputs: {
-            routes_json: JSON.stringify(targets),
-            alert_within_minutes: alertMins,
-            duration_minutes: liveDur
-          }
-        })
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || '觸發失敗，請確認已更新 bus_tracker.yml 且 Token 具備 Actions 與 Workflows 權限');
-      }
-      showBox('A', `🚀 清單 A 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n現在可以安心鎖屏，約 15–30 秒後鎖定畫面會開始每 30 秒自動更新倒數。`, true);
-    } catch (e) {
-      showBox('A', e.message, false);
-    } finally {
-      document.getElementById('liveCloudBtn').disabled = false;
-    }
-  }
-
-  function toUtf8Base64(str) {
-    return btoa(unescape(encodeURIComponent(str)));
-  }
-
-  async function updateGitHubFile(repo, token, path, contentStr, message) {
-    const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
-    const headers = {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/vnd.github+json',
-      'Content-Type': 'application/json'
-    };
-
-    let sha = undefined;
-    const getRes = await fetch(apiUrl, { headers });
-    if (getRes.ok) sha = (await getRes.json()).sha;
-
-    const putRes = await fetch(apiUrl, {
-      method: 'PUT',
-      headers,
-      body: JSON.stringify({ message, content: toUtf8Base64(contentStr), sha })
-    });
-    if (!putRes.ok) {
-      const err = await putRes.json();
-      throw new Error(`${path} 更新失敗：${err.message}`);
-    }
-  }
-
-  async function saveAutoToGitHub() {
-    const repo = document.getElementById('repoPath').value.trim();
-    const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
-    if (!panelRoutes.B.length) return showBox('B', '請先在清單 B 選擇路線與停車站並按加入', false);
-
-    localStorage.setItem('gh_repo', repo);
-    localStorage.setItem('gh_token', token);
-
-    const [hh, mm] = document.getElementById('startTime').value.split(':').map(Number);
-    const duration = Number(document.getElementById('duration').value);
-    const alertMins = Number(document.getElementById('alertMins').value);
-    const weekdaysOnly = document.getElementById('weekdaysOnly').value === 'true';
-    const alarmEnabled = document.getElementById('alarmEnabled').value === 'true';
-
-    let utcHour = (hh - 8 + 24) % 24;
-    const dayField = weekdaysOnly ? '1-5' : '*';
-    const cronExpr = `${mm} ${utcHour} * * ${dayField}`;
-
-    const configObj = {
-      alert_within_minutes: alertMins,
-      start_hour: hh,
-      start_minute: mm,
-      duration_minutes: duration,
-      weekdays_only: weekdaysOnly,
-      alarm_enabled: alarmEnabled,
-      routes: panelRoutes.B
-    };
-
-    const workflowYaml = `name: KMB & CTB Bus ETA Tracker
-
-on:
-  # schedule:
-  #   - cron: '${cronExpr}'
-  workflow_dispatch:
-    inputs:
-      routes_json:
-        description: '清單 A 臨時路線 JSON'
-        required: false
-        default: ''
-      alert_within_minutes:
-        description: '倒數門檻（分鐘）'
-        required: false
-        default: ''
-      duration_minutes:
-        description: '持續監控（分鐘）'
-        required: false
-        default: ''
-
-jobs:
-  track-bus:
-    runs-on: ubuntu-latest
-    timeout-minutes: ${Math.max(duration + 15, 75)}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install requests
-
-      - name: Run Bus Tracker
-        env:
-          TZ: Asia/Hong_Kong
-          BARK_KEY: \${{ secrets.BARK_KEY }}
-          OVERRIDE_ROUTES_JSON: \${{ inputs.routes_json }}
-          OVERRIDE_ALERT_MINS: \${{ inputs.alert_within_minutes }}
-          OVERRIDE_DURATION_MINS: \${{ inputs.duration_minutes }}
-        run: python -u tracker.py
-`;
-
-    try {
-      document.getElementById('saveBtn').disabled = true;
-      showBox('B', '正在同步清單 B 設定到雲端...', true);
-      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${panelRoutes.B.length} list-B routes`);
-      await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update workflow config`);
-      const alarmText = alarmEnabled ? '（已開啟 20 分鐘前鬧鐘提醒）' : '（鬧鐘提醒已關閉）';
-      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個停車站項目）${alarmText}！`, true);
-    } catch (e) {
-      showBox('B', e.message, false);
-    } finally {
-      document.getElementById('saveBtn').disabled = false;
-    }
-  }
-
-  async function triggerAutoNow() {
-    const repo = document.getElementById('repoPath').value.trim();
-    const token = document.getElementById('ghToken').value.trim();
-    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
-
-    try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/vnd.github+json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ ref: 'main' })
-      });
-      if (!res.ok) throw new Error('觸發失敗，請確認 Token 有效且具備 Actions 與 Workflows 權限');
-      showBox('B', '🚀 已啟動清單 B 雲端監控！現在可以按電源鍵鎖定螢幕。', true);
-    } catch (e) {
-      showBox('B', e.message, false);
-    }
-  }
-
-  async function stopCloudRun(runId) {
-    const banner = document.getElementById('stopBanner');
-    const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
-    const token = localStorage.getItem('gh_token') || '';
-
-    const setBanner = (msg, ok) => {
-      banner.textContent = msg;
-      banner.className = 'status-box ' + (ok ? 'ok' : 'err');
-    };
-
-    if (!token) {
-      setBanner('⚠️ 找不到 GitHub Token，請先在下方填入 Token 後才能停止雲端監控。', false);
-      return;
-    }
-
-    setBanner('⏳ 正在停止雲端監控...', true);
-    const headers = {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/vnd.github+json'
-    };
-
-    try {
-      if (runId) {
-        const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/cancel`, {
-          method: 'POST',
-          headers
-        });
-        if (res.ok || res.status === 202) {
-          setBanner('✅ 已停止本次巴士雲端監控！通知不會再更新。', true);
-          return;
-        }
-      }
-
-      const listRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/runs?status=in_progress`, { headers });
-      const listData = await listRes.json();
-      const runs = listData.workflow_runs || [];
-      if (!runs.length) {
-        setBanner('ℹ️ 目前沒有正在執行中的雲端監控任務。', true);
-        return;
-      }
-      await Promise.all(runs.map(r =>
-        fetch(`https://api.github.com/repos/${repo}/actions/runs/${r.id}/cancel`, { method: 'POST', headers })
-      ));
-      setBanner(`✅ 已停止共 ${runs.length} 個執行中的雲端監控任務！`, true);
-    } catch (e) {
-      setBanner('❌ 停止失敗：' + e.message, false);
-    }
-  }
-</script>
-</body>
-</html>
+    localStorage.setItem('gh
