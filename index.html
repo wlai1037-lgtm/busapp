@@ -31,24 +31,21 @@
     .eta-row:last-child { border-bottom: none; padding-bottom: 0; }
     .eta-mins { font-size: 1rem; font-weight: 700; color: #0f172a; }
     .eta-clock { font-size: 0.88rem; color: #0284c7; font-weight: 600; }
-    .route-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; gap: 8px; }
-    .saved-item { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
-    .saved-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .mini-actions { display: flex; gap: 5px; flex-shrink: 0; }
-    .mini-btn { width: auto; padding: 5px 8px; margin: 0; font-size: 0.78rem; border-radius: 7px; }
-    .mini-eta { background: #0284c7; }
-    .mini-add { background: #16a34a; }
-    .mini-star { background: #d97706; }
-    .mini-del { background: #ef4444; }
-    .inline-eta { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 0.84rem; display: none; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-    .tab-btn { flex: 1; margin: 0; padding: 8px; font-size: 0.86rem; background: #e2e8f0; color: #334155; border-radius: 10px; }
-    .tab-btn.active { background: #0f172a; color: #fff; }
+    .route-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; background: #f8fafc; }
     .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; margin-right: 4px; }
     .badge-kmb { background: #fee2e2; color: #b91c1c; }
     .badge-ctb { background: #fef9c3; color: #a16207; }
     .badge-joint { background: #dcfce7; color: #15803d; }
     .del-btn { width: auto; padding: 6px 10px; margin: 0; background: #ef4444; font-size: 0.82rem; }
+    .mini-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .mini-btn { width: auto; padding: 6px 8px; margin: 0; font-size: 0.78rem; border-radius: 8px; }
+    .mini-eta { background: #0284c7; }
+    .mini-add { background: #16a34a; }
+    .mini-star { background: #d97706; }
+    .mini-del { background: #ef4444; }
+    .tab-bar { display: flex; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 10px; }
+    .tab-btn { flex: 1; margin: 0; padding: 7px 8px; font-size: 0.85rem; background: transparent; color: #475569; border-radius: 8px; }
+    .tab-btn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     .divider { border-top: 1px dashed #cbd5e1; margin: 14px 0; }
     .status-box { margin-top: 12px; font-size: 0.88rem; padding: 10px; border-radius: 8px; display: none; line-height: 1.45; white-space: pre-line; }
     .ok { background: #dcfce7; color: #166534; display: block !important; }
@@ -59,7 +56,7 @@
 <div class="container">
   <div id="stopBanner" class="status-box" style="margin-bottom: 14px; font-weight: 600;"></div>
 
-  <!-- ==================== 清單 A：即時鎖屏監控（含書籤與歷史紀錄） ==================== -->
+  <!-- ==================== 清單 A：即時鎖屏監控（獨立選路線與停車站） ==================== -->
   <div class="card">
     <h1>📡 清單 A：即時監控 <span class="section-tag tag-a">支援鎖屏更新</span></h1>
 
@@ -85,29 +82,29 @@
 
     <div class="eta-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <strong style="font-size:0.88rem;">⏱️ 接下來 3 班到站時間（九巴／城巴合併）</strong>
-        <span style="font-size:0.8rem; color:#0284c7; cursor:pointer;" onclick="previewNext3('A')">↻ 刷新</span>
+        <strong id="next3Title_A" style="font-size:0.88rem;">⏱️ 接下來 3 班到站時間（九巴／城巴合併）</strong>
+        <span style="font-size:0.8rem; color:#0284c7; cursor:pointer;" onclick="refreshPreviewA()">↻ 刷新</span>
       </div>
       <div id="next3_A" class="hint">選擇站點後顯示接下來 3 班車...</div>
     </div>
 
     <div class="row">
-      <div style="flex:2">
-        <button type="button" class="btn-live-add" onclick="addRouteToPanel('A')">➕ 加入清單 A</button>
+      <div style="flex:3">
+        <button type="button" class="btn-live-add" onclick="addRouteToPanel('A')">➕ 加入清單 A 監控</button>
       </div>
-      <div style="flex:1">
-        <button type="button" class="btn-bookmark" onclick="addBookmarkA()">⭐ 收藏</button>
+      <div style="flex:2">
+        <button type="button" class="btn-bookmark" onclick="addBookmarkA()">⭐ 收藏路線</button>
       </div>
     </div>
 
-    <!-- 書籤與歷史紀錄分頁 -->
+    <!-- 常用收藏與歷史記錄 -->
     <div class="divider"></div>
-    <div class="tabs">
-      <button type="button" id="tabBtn_bm" class="tab-btn active" onclick="switchSavedTab('bm')">⭐ 常用書籤（<span id="bmCount">0</span>）</button>
-      <button type="button" id="tabBtn_hist" class="tab-btn" onclick="switchSavedTab('hist')">🕒 歷史紀錄（<span id="histCount">0</span>）</button>
+    <div class="tab-bar">
+      <button type="button" id="tabBtn_bookmark" class="tab-btn active" onclick="switchQuickTab('bookmark')">⭐ 常用收藏（<span id="count_bm_A">0</span>）</button>
+      <button type="button" id="tabBtn_history" class="tab-btn" onclick="switchQuickTab('history')">🕘 追蹤歷史（<span id="count_hist_A">0</span>）</button>
     </div>
-    <div id="tabPanel_bm"></div>
-    <div id="tabPanel_hist" style="display:none;"></div>
+    <div id="panel_bookmark_A"></div>
+    <div id="panel_history_A" style="display:none;"></div>
 
     <div class="divider"></div>
     <div style="font-weight:700; font-size:0.92rem; margin-bottom:8px;">已加入清單 A 的路線（<span id="count_A">0</span>）</div>
@@ -206,6 +203,7 @@
   const panelRoutes = { A: [], B: [] };
   let bookmarksA = [];
   let historyA = [];
+  let activePreviewItemA = null;
   const stopNameCache = {};
   let kmbAllRoutesCache = null;
 
@@ -244,8 +242,9 @@
   }
 
   function itemKey(item) {
-    const s = item.sources ? item.sources[0] : item;
-    return `${item.route}_${s.bound || ''}_${s.stop_id || ''}`;
+    const stopId = item.sources ? item.sources[0].stop_id : item.stop_id;
+    const bound = item.sources ? item.sources[0].bound : item.bound;
+    return `${item.route}_${bound}_${stopId}`;
   }
 
   function getBadgeHtml(item) {
@@ -255,30 +254,32 @@
       : `<span class="badge ${srcs[0].company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${srcs[0].company === 'KMB' ? '九巴' : '城巴'}</span>`;
   }
 
-  // ==================== 書籤與歷史紀錄功能 ====================
-  function switchSavedTab(tab) {
-    document.getElementById('tabBtn_bm').classList.toggle('active', tab === 'bm');
-    document.getElementById('tabBtn_hist').classList.toggle('active', tab === 'hist');
-    document.getElementById('tabPanel_bm').style.display = tab === 'bm' ? 'block' : 'none';
-    document.getElementById('tabPanel_hist').style.display = tab === 'hist' ? 'block' : 'none';
+  // ==================== 常用收藏與歷史記錄功能 ====================
+  function switchQuickTab(tab) {
+    document.getElementById('tabBtn_bookmark').classList.toggle('active', tab === 'bookmark');
+    document.getElementById('tabBtn_history').classList.toggle('active', tab === 'history');
+    document.getElementById('panel_bookmark_A').style.display = tab === 'bookmark' ? 'block' : 'none';
+    document.getElementById('panel_history_A').style.display = tab === 'history' ? 'block' : 'none';
   }
 
-  function addBookmarkA(customItem = null) {
-    let item = customItem;
-    if (!item) {
-      const stopVal = document.getElementById('stopSelect_A').value;
-      if (!stopVal) return showBox('A', '請先選擇方向與上車站點再收藏', false);
-      item = JSON.parse(stopVal);
-    }
+  function addBookmarkA() {
+    const stopVal = document.getElementById('stopSelect_A').value;
+    if (!stopVal) return showBox('A', '請先選擇方向與上車站點再收藏', false);
+    const item = JSON.parse(stopVal);
+    saveBookmarkItem(item);
+  }
+
+  function saveBookmarkItem(item) {
     const key = itemKey(item);
     if (bookmarksA.some(b => itemKey(b) === key)) {
-      return showBox('A', `「${item.route} 號（${item.stop_name}）」已在常用書籤中`, false);
+      return showBox('A', `⭐ ${item.route} 號（${item.stop_name}）已在常用收藏中`, false);
     }
-    const clean = { route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources };
-    bookmarksA.unshift(clean);
+    const cleanItem = { route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources };
+    bookmarksA.unshift(cleanItem);
     localStorage.setItem('panel_bookmarks_A', JSON.stringify(bookmarksA));
     renderBookmarksA();
-    showBox('A', `⭐ 已收藏書籤：${clean.route} 號（${clean.stop_name}）`, true);
+    switchQuickTab('bookmark');
+    showBox('A', `⭐ 已收藏：${item.route} 號（${item.stop_name}）`, true);
   }
 
   function removeBookmarkA(idx) {
@@ -290,15 +291,15 @@
   function recordHistoryA(targets) {
     const now = new Date();
     const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    targets.forEach(item => {
-      const key = itemKey(item);
+    targets.forEach(t => {
+      const key = itemKey(t);
       historyA = historyA.filter(h => itemKey(h) !== key);
       historyA.unshift({
-        route: item.route,
-        dest_name: item.dest_name,
-        stop_name: item.stop_name,
-        sources: item.sources,
-        last_tracked: timeStr
+        route: t.route,
+        dest_name: t.dest_name,
+        stop_name: t.stop_name,
+        sources: t.sources,
+        last_used: timeStr
       });
     });
     historyA = historyA.slice(0, 15);
@@ -312,103 +313,72 @@
     renderHistoryA();
   }
 
-  function addSavedItemToListA(sourceType, idx) {
+  function quickAddToListA(sourceType, idx) {
     const item = sourceType === 'bm' ? bookmarksA[idx] : historyA[idx];
     if (!item) return;
-    const key = itemKey(item);
-    if (panelRoutes.A.some(r => itemKey(r) === key)) {
-      return showBox('A', `此路線與站點已在清單 A 中`, false);
+    if (panelRoutes.A.some(r => itemKey(r) === itemKey(item))) {
+      return showBox('A', `此路線與站點已在清單 A 監控列表中`, false);
     }
-    const clean = { route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources };
-    panelRoutes.A.push(clean);
+    panelRoutes.A.push({ route: item.route, dest_name: item.dest_name, stop_name: item.stop_name, sources: item.sources });
     localStorage.setItem('panel_routes_A', JSON.stringify(panelRoutes.A));
     renderPanelList('A');
-    showBox('A', `✅ 已加入清單 A：${clean.route} 號（${clean.stop_name}）`, true);
+    showBox('A', `✅ 已加入清單 A：${item.route} 號（${item.stop_name}）`, true);
   }
 
-  async function toggleInlineEta(sourceType, idx) {
-    const box = document.getElementById(`inline_eta_${sourceType}_${idx}`);
-    if (!box) return;
-    if (box.style.display === 'block') {
-      box.style.display = 'none';
-      return;
-    }
+  async function quickPreviewFromSaved(sourceType, idx) {
     const item = sourceType === 'bm' ? bookmarksA[idx] : historyA[idx];
-    box.style.display = 'block';
-    box.innerHTML = '<span class="hint">查詢班次中...</span>';
-    try {
-      const list = await fetchMergedNext3(item);
-      if (!list.length) {
-        box.innerHTML = '<span class="hint">目前暫無即將到站班次。</span>';
-        return;
-      }
-      box.innerHTML = list.map((b, i) => `
-        <div class="eta-row" style="padding:4px 0;">
-          <div>
-            <span style="color:#64748b;">第${i + 1}班</span>
-            <span class="badge ${b.company === 'KMB' ? 'badge-kmb' : 'badge-ctb'}">${b.company === 'KMB' ? '九巴' : '城巴'}</span>
-            <strong>${b.minsLeft} 分鐘</strong>
-            ${b.remark ? `<span class="hint">(${b.remark})</span>` : ''}
-          </div>
-          <div class="eta-clock">${b.clock}</div>
-        </div>
-      `).join('');
-    } catch (e) {
-      box.innerHTML = '<span class="hint">查詢失敗，請再按一次重試。</span>';
-    }
+    if (!item) return;
+    activePreviewItemA = item;
+    document.getElementById('next3Title_A').textContent = `⏱️ ${item.route} 號（${item.stop_name}）`;
+    await renderNext3ToBox('A', item);
+    document.getElementById('next3_A').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function renderBookmarksA() {
-    document.getElementById('bmCount').textContent = bookmarksA.length;
-    const el = document.getElementById('tabPanel_bm');
+    document.getElementById('count_bm_A').textContent = bookmarksA.length;
+    const el = document.getElementById('panel_bookmark_A');
     if (!bookmarksA.length) {
-      el.innerHTML = '<div class="hint">尚未收藏常用路線，選好站點後按「⭐ 收藏」即可快速查看。</div>';
+      el.innerHTML = '<div class="hint">尚未收藏常用路線。選好站點後按上方「⭐ 收藏路線」即可加入。</div>';
       return;
     }
     el.innerHTML = bookmarksA.map((r, idx) => `
-      <div class="saved-item">
-        <div class="saved-top">
-          <div>
-            <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
-            <div class="hint" style="margin-top:2px;">上車站：${r.stop_name}</div>
-          </div>
-          <div class="mini-actions">
-            <button type="button" class="mini-btn mini-eta" onclick="toggleInlineEta('bm', ${idx})">班次</button>
-            <button type="button" class="mini-btn mini-add" onclick="addSavedItemToListA('bm', ${idx})">＋清單A</button>
-            <button type="button" class="mini-btn mini-del" onclick="removeBookmarkA(${idx})">✕</button>
-          </div>
+      <div class="route-item">
+        <div>
+          <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
+          <div class="hint" style="margin-top:3px;">上車站：${r.stop_name}</div>
         </div>
-        <div id="inline_eta_bm_${idx}" class="inline-eta"></div>
+        <div class="mini-actions">
+          <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('bm', ${idx})">⏱️ 查</button>
+          <button type="button" class="mini-btn mini-add" onclick="quickAddToListA('bm', ${idx})">➕ 加</button>
+          <button type="button" class="mini-btn mini-del" onclick="removeBookmarkA(${idx})">✕</button>
+        </div>
       </div>
     `).join('');
   }
 
   function renderHistoryA() {
-    document.getElementById('histCount').textContent = historyA.length;
-    const el = document.getElementById('tabPanel_hist');
+    document.getElementById('count_hist_A').textContent = historyA.length;
+    const el = document.getElementById('panel_history_A');
     if (!historyA.length) {
-      el.innerHTML = '<div class="hint">尚無追蹤紀錄，按下「開始清單 A 監控」後會自動記錄在這裡。</div>';
+      el.innerHTML = '<div class="hint">尚無追蹤歷史。每次啟動清單 A 雲端監控後會自動記錄在此。</div>';
       return;
     }
     el.innerHTML = historyA.map((r, idx) => `
-      <div class="saved-item">
-        <div class="saved-top">
-          <div>
-            <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
-            <div class="hint" style="margin-top:2px;">${r.stop_name}｜${r.last_tracked || ''}</div>
-          </div>
-          <div class="mini-actions">
-            <button type="button" class="mini-btn mini-eta" onclick="toggleInlineEta('hist', ${idx})">班次</button>
-            <button type="button" class="mini-btn mini-star" onclick="addBookmarkA(historyA[${idx}])">⭐</button>
-            <button type="button" class="mini-btn mini-add" onclick="addSavedItemToListA('hist', ${idx})">＋清單A</button>
-          </div>
+      <div class="route-item">
+        <div>
+          <div>${getBadgeHtml(r)}<strong>${r.route} 號</strong> → 往${r.dest_name || ''}</div>
+          <div class="hint" style="margin-top:3px;">${r.stop_name} · ${r.last_used || ''}</div>
         </div>
-        <div id="inline_eta_hist_${idx}" class="inline-eta"></div>
+        <div class="mini-actions">
+          <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('hist', ${idx})">⏱️ 查</button>
+          <button type="button" class="mini-btn mini-add" onclick="quickAddToListA('hist', ${idx})">➕ 加</button>
+          <button type="button" class="mini-btn mini-star" onclick="saveBookmarkItem(historyA[${idx}])">⭐</button>
+        </div>
       </div>
-    `).join('') + `<div style="text-align:right; margin-top:4px;"><span style="font-size:0.78rem; color:#ef4444; cursor:pointer;" onclick="clearHistoryA()">🗑️ 清空歷史紀錄</span></div>`;
+    `).join('') + `<div style="text-align:right; margin-top:4px;"><span style="font-size:0.78rem; color:#ef4444; cursor:pointer;" onclick="clearHistoryA()">🗑️ 清空歷史記錄</span></div>`;
   }
 
-  // ==================== 原有路線查詢與雲端同步功能 ====================
+  // ==================== 原有核心功能 ====================
   async function loadExistingAutoConfig(repo, token) {
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, {
@@ -627,14 +597,11 @@
     return results.flat().sort((a, b) => a.minsLeft - b.minsLeft).slice(0, 3);
   }
 
-  async function previewNext3(panel) {
-    const stopVal = document.getElementById(`stopSelect_${panel}`).value;
+  async function renderNext3ToBox(panel, routeItem) {
     const box = document.getElementById(`next3_${panel}`);
-    if (!stopVal) return;
-
     box.innerHTML = '<span class="hint">查詢接下來 3 班班次中...</span>';
     try {
-      const list = await fetchMergedNext3(JSON.parse(stopVal));
+      const list = await fetchMergedNext3(routeItem);
       if (!list.length) {
         box.innerHTML = '<span class="hint">目前暫無即將到站的班次資料。</span>';
         return;
@@ -652,6 +619,25 @@
       `).join('');
     } catch (e) {
       box.innerHTML = '<span class="hint">查詢班次失敗，請按刷新重試。</span>';
+    }
+  }
+
+  async function previewNext3(panel) {
+    const stopVal = document.getElementById(`stopSelect_${panel}`).value;
+    if (!stopVal) return;
+    const item = JSON.parse(stopVal);
+    if (panel === 'A') {
+      activePreviewItemA = item;
+      document.getElementById('next3Title_A').textContent = '⏱️ 接下來 3 班到站時間（九巴／城巴合併）';
+    }
+    await renderNext3ToBox(panel, item);
+  }
+
+  async function refreshPreviewA() {
+    if (activePreviewItemA) {
+      await renderNext3ToBox('A', activePreviewItemA);
+    } else {
+      await previewNext3('A');
     }
   }
 
@@ -737,7 +723,7 @@
         throw new Error(err.message || '觸發失敗，請確認已更新 bus_tracker.yml 且 Token 具備 Actions 與 Workflows 權限');
       }
       recordHistoryA(targets);
-      showBox('A', `🚀 清單 A 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n已自動寫入歷史紀錄，現在可以安心鎖屏。`, true);
+      showBox('A', `🚀 清單 A 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n已自動存入追蹤歷史，現在可以安心鎖屏。`, true);
     } catch (e) {
       showBox('A', e.message, false);
     } finally {
