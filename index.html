@@ -707,4 +707,230 @@
     const targets = panelRoutes.A.length > 0 ? panelRoutes.A : (fallbackVal ? [JSON.parse(fallbackVal)] : []);
     if (!targets.length) return showBox('A', '請先選擇要監控的路線與停車站', false);
 
-    localStorage.setItem('gh
+    localStorage.setItem('gh_repo', repo);
+    localStorage.setItem('gh_token', token);
+
+    const alertMins = String(Number(document.getElementById('alertMins').value) || 20);
+    const liveDur = String(Number(document.getElementById('liveDuration').value) || 30);
+
+    try {
+      document.getElementById('liveCloudBtn').disabled = true;
+      showBox('A', '正在啟動清單 A 鎖屏雲端監控...', true);
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          ref: 'main',
+          inputs: {
+            routes_json: JSON.stringify(targets),
+            alert_within_minutes: alertMins,
+            duration_minutes: liveDur
+          }
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || '觸發失敗，請確認已更新 bus_tracker.yml 且 Token 具備 Actions 與 Workflows 權限');
+      }
+      recordHistoryA(targets);
+      showBox('A', `🚀 清單 A 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n已自動寫入歷史紀錄，現在可以安心鎖屏。`, true);
+    } catch (e) {
+      showBox('A', e.message, false);
+    } finally {
+      document.getElementById('liveCloudBtn').disabled = false;
+    }
+  }
+
+  function toUtf8Base64(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+  }
+
+  async function updateGitHubFile(repo, token, path, contentStr, message) {
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    let sha = undefined;
+    const getRes = await fetch(apiUrl, { headers });
+    if (getRes.ok) sha = (await getRes.json()).sha;
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ message, content: toUtf8Base64(contentStr), sha })
+    });
+    if (!putRes.ok) {
+      const err = await putRes.json();
+      throw new Error(`${path} 更新失敗：${err.message}`);
+    }
+  }
+
+  async function saveAutoToGitHub() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
+    if (!panelRoutes.B.length) return showBox('B', '請先在清單 B 選擇路線與停車站並按加入', false);
+
+    localStorage.setItem('gh_repo', repo);
+    localStorage.setItem('gh_token', token);
+
+    const [hh, mm] = document.getElementById('startTime').value.split(':').map(Number);
+    const duration = Number(document.getElementById('duration').value);
+    const alertMins = Number(document.getElementById('alertMins').value);
+    const weekdaysOnly = document.getElementById('weekdaysOnly').value === 'true';
+    const alarmEnabled = document.getElementById('alarmEnabled').value === 'true';
+
+    let utcHour = (hh - 8 + 24) % 24;
+    const dayField = weekdaysOnly ? '1-5' : '*';
+    const cronExpr = `${mm} ${utcHour} * * ${dayField}`;
+
+    const configObj = {
+      alert_within_minutes: alertMins,
+      start_hour: hh,
+      start_minute: mm,
+      duration_minutes: duration,
+      weekdays_only: weekdaysOnly,
+      alarm_enabled: alarmEnabled,
+      routes: panelRoutes.B
+    };
+
+    const workflowYaml = `name: KMB & CTB Bus ETA Tracker
+
+on:
+  # schedule:
+  #   - cron: '${cronExpr}'
+  workflow_dispatch:
+    inputs:
+      routes_json:
+        description: '清單 A 臨時路線 JSON'
+        required: false
+        default: ''
+      alert_within_minutes:
+        description: '倒數門檻（分鐘）'
+        required: false
+        default: ''
+      duration_minutes:
+        description: '持續監控（分鐘）'
+        required: false
+        default: ''
+
+jobs:
+  track-bus:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${Math.max(duration + 15, 75)}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Bus Tracker
+        env:
+          TZ: Asia/Hong_Kong
+          BARK_KEY: \${{ secrets.BARK_KEY }}
+          OVERRIDE_ROUTES_JSON: \${{ inputs.routes_json }}
+          OVERRIDE_ALERT_MINS: \${{ inputs.alert_within_minutes }}
+          OVERRIDE_DURATION_MINS: \${{ inputs.duration_minutes }}
+        run: python -u tracker.py
+`;
+
+    try {
+      document.getElementById('saveBtn').disabled = true;
+      showBox('B', '正在同步清單 B 設定到雲端...', true);
+      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${panelRoutes.B.length} list-B routes`);
+      await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update workflow config`);
+      const alarmText = alarmEnabled ? '（已開啟 20 分鐘前鬧鐘提醒）' : '（鬧鐘提醒已關閉）';
+      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個停車站項目）${alarmText}！`, true);
+    } catch (e) {
+      showBox('B', e.message, false);
+    } finally {
+      document.getElementById('saveBtn').disabled = false;
+    }
+  }
+
+  async function triggerAutoNow() {
+    const repo = document.getElementById('repoPath').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    if (!repo || !token) return showBox('B', '請先填寫 GitHub Repo 與 Token', false);
+
+    try {
+      const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ ref: 'main' })
+      });
+      if (!res.ok) throw new Error('觸發失敗，請確認 Token 有效且具備 Actions 與 Workflows 權限');
+      showBox('B', '🚀 已啟動清單 B 雲端監控！現在可以按電源鍵鎖定螢幕。', true);
+    } catch (e) {
+      showBox('B', e.message, false);
+    }
+  }
+
+  async function stopCloudRun(runId) {
+    const banner = document.getElementById('stopBanner');
+    const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
+    const token = localStorage.getItem('gh_token') || '';
+
+    const setBanner = (msg, ok) => {
+      banner.textContent = msg;
+      banner.className = 'status-box ' + (ok ? 'ok' : 'err');
+    };
+
+    if (!token) {
+      setBanner('⚠️ 找不到 GitHub Token，請先在下方填入 Token 後才能停止雲端監控。', false);
+      return;
+    }
+
+    setBanner('⏳ 正在停止雲端監控...', true);
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json'
+    };
+
+    try {
+      if (runId) {
+        const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/cancel`, {
+          method: 'POST',
+          headers
+        });
+        if (res.ok || res.status === 202) {
+          setBanner('✅ 已停止本次巴士雲端監控！通知不會再更新。', true);
+          return;
+        }
+      }
+
+      const listRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/runs?status=in_progress`, { headers });
+      const listData = await listRes.json();
+      const runs = listData.workflow_runs || [];
+      if (!runs.length) {
+        setBanner('ℹ️ 目前沒有正在執行中的雲端監控任務。', true);
+        return;
+      }
+      await Promise.all(runs.map(r =>
+        fetch(`https://api.github.com/repos/${repo}/actions/runs/${r.id}/cancel`, { method: 'POST', headers })
+      ));
+      setBanner(`✅ 已停止共 ${runs.length} 個執行中的雲端監控任務！`, true);
+    } catch (e) {
+      setBanner('❌ 停止失敗：' + e.message, false);
+    }
+  }
+</script>
+</body>
+</html>
