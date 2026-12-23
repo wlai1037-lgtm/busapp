@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       routes_json:
-        description: '清單 A 臨時路線 JSON'
+        description: '清單 A 臨時路線 JSON（可加密）'
         required: false
         default: ''
       alert_within_minutes:
@@ -32,12 +32,13 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install requests
+        run: pip install --quiet requests cryptography
 
       - name: Run Bus Tracker
         env:
           TZ: Asia/Hong_Kong
           BARK_KEY: ${{ secrets.BARK_KEY }}
+          CONFIG_SECRET: ${{ secrets.CONFIG_SECRET }}
           OVERRIDE_ROUTES_JSON: ${{ inputs.routes_json }}
           OVERRIDE_ALERT_MINS: ${{ inputs.alert_within_minutes }}
           OVERRIDE_DURATION_MINS: ${{ inputs.duration_minutes }}
