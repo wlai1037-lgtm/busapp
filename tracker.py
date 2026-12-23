@@ -251,13 +251,13 @@ def main():
                             comp_label = "九巴" if e["company"] == "KMB" else "城巴"
                             notice_id = f"bus-{route}-{primary_bound}-{primary_stop_id}"
                             is_first = notice_id not in notified_buses
-                            notified_buses.add(notice_id)
 
                             title = f"🚌 [{comp_label}] {route} 號：還有 {e['mins_left']} 分鐘到達"
                             remark_str = f"（{e['remark']}）" if e["remark"] else ""
                             dest_str = f"往{dest_name}｜" if dest_name else ""
                             body = f"預計 {e['clock']} 到達｜{dest_str}{stop_name}{remark_str}"
                             send_bark_update(title, body, notice_id, is_first, use_alarm=alarm_enabled)
+                            notified_buses.add(notice_id)
                             pushed = True
                             break
 
