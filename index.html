@@ -3,8 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="巴士追蹤" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23007aff'/%3E%3Ctext x='50' y='67' font-size='56' text-anchor='middle'%3E%F0%9F%9A%8C%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23007aff'/%3E%3Ctext x='90' y='120' font-size='98' text-anchor='middle'%3E%F0%9F%9A%8C%3C/text%3E%3C/svg%3E" />
   <title>巴士到站追蹤</title>
   <style>
     :root {
@@ -115,6 +119,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       margin-bottom: 12px;
     }
     .card-title {
@@ -125,6 +131,7 @@
       align-items: center;
       gap: 7px;
     }
+    .tag-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .section-tag {
       font-size: 0.72rem;
       padding: 3px 8px;
@@ -335,6 +342,8 @@
       .badge-ctb { color: #facc15; }
       .badge-kmb { color: #fb7185; }
       .badge-joint { color: #4ade80; }
+      .tag-ok { color: #4ade80; }
+      .tag-warn { color: #fbbf24; }
     }
 
     /* 底部原生分頁導覽欄 */
@@ -385,7 +394,7 @@
 <header class="top-bar">
   <div class="top-bar-inner">
     <div class="app-title">🚌 巴士到站追蹤</div>
-    <button type="button" class="stop-pill-btn" onclick="stopCloudRun('')">⏹️ 停止監控</button>
+    <button type="button" id="stopPillBtn" class="stop-pill-btn" onclick="stopCloudRun('')">⏹️ 停止監控</button>
   </div>
 </header>
 
@@ -462,11 +471,11 @@
       <div class="row">
         <div>
           <label>到站前通知（分鐘）</label>
-          <input id="alertMins" type="number" min="1" max="60" value="20" />
+          <input id="alertMins_A" type="number" min="1" max="60" value="20" onchange="persistLiveParams()" />
         </div>
         <div>
           <label>持續監控（分鐘）</label>
-          <input id="liveDuration" type="number" min="5" max="60" value="30" />
+          <input id="liveDuration" type="number" min="5" max="60" value="30" onchange="persistLiveParams()" />
         </div>
       </div>
 
@@ -522,8 +531,8 @@
 
       <div class="row">
         <div>
-          <label>記錄時間（參考用）</label>
-          <input id="startTime" type="time" value="09:40" />
+          <label>到站前通知（分鐘）</label>
+          <input id="alertMins_B" type="number" min="1" max="60" value="20" oninput="updateAlarmLabelB()" />
         </div>
         <div>
           <label>持續監控（分鐘）</label>
@@ -531,21 +540,29 @@
         </div>
       </div>
 
-      <label>自動執行日子</label>
-      <select id="weekdaysOnly">
-        <option value="true">星期一至五（平日）</option>
-        <option value="false">每天（星期一至日）</option>
-      </select>
+      <div class="row">
+        <div>
+          <label>記錄時間（參考用）</label>
+          <input id="startTime" type="time" value="09:40" />
+        </div>
+        <div>
+          <label>執行日子（參考用）</label>
+          <select id="weekdaysOnly">
+            <option value="true">星期一至五（平日）</option>
+            <option value="false">每天（星期一至日）</option>
+          </select>
+        </div>
+      </div>
 
-      <label>⏰ 到站前 20 分鐘鬧鐘提醒（響鈴 30 秒）</label>
+      <label id="alarmLabel_B">⏰ 到站前 20 分鐘鬧鐘提醒（響鈴 30 秒）</label>
       <select id="alarmEnabled">
         <option value="false">關閉（僅一般通知）</option>
         <option value="true">開啟（首次進入門檻時響鬧鐘）</option>
       </select>
 
-      <button id="saveBtn" class="btn-save" onclick="saveAutoToGitHub()">💾 儲存清單 B 設定到雲端</button>
-      <button type="button" class="btn-secondary" onclick="triggerAutoNow()">🚀 立即測試啟動清單 B</button>
-      <div class="hint">💡 實際啟動時間由 iPhone「捷徑 → 自動化」準時觸發；修改路線或鬧鐘開關後記得按上方儲存。</div>
+      <button type="button" id="saveBtn" class="btn-save" onclick="saveAutoToGitHub()">💾 儲存清單 B 設定到雲端</button>
+      <button type="button" id="triggerAutoNowBtn" class="btn-secondary" onclick="triggerAutoNow()">🚀 立即測試啟動清單 B</button>
+      <div class="hint">💡 實際啟動時間與日子由 iPhone「捷徑 → 自動化」準時觸發；修改路線、門檻或鬧鐘開關後記得按上方儲存。</div>
       <div id="status_B" class="status-box"></div>
     </div>
   </section>
@@ -555,7 +572,10 @@
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">⚙️ GitHub 雲端連線設定</h2>
-        <span id="tokenBadge" class="section-tag tag-warn">未設定 Token</span>
+        <div class="tag-group">
+          <span id="tokenBadge" class="section-tag tag-warn">未設定 Token</span>
+          <span id="encryptBadge" class="section-tag tag-warn">🔓 未加密</span>
+        </div>
       </div>
 
       <label>GitHub Repo 名稱</label>
@@ -564,9 +584,16 @@
       <label>GitHub Personal Access Token</label>
       <input id="ghToken" type="password" placeholder="github_pat_..." />
 
-      <button type="button" class="btn-live-add" onclick="saveLocalSettings()">💾 儲存連線設定並同步清單 B</button>
+      <label>🔐 設定檔加密密碼（CONFIG_SECRET，強烈建議設定）</label>
+      <input id="configSecret" type="password" placeholder="自訂密碼，須與 GitHub Secrets 的 CONFIG_SECRET 相同" />
+
+      <button type="button" id="saveSettingsBtn" class="btn-live-add" onclick="saveLocalSettings()">💾 儲存連線設定並驗證同步</button>
       <div id="status_S" class="status-box"></div>
-      <div class="hint">Token 只會安全儲存在你這台裝置的瀏覽器本機空間（localStorage），清單 A 與清單 B 共用。</div>
+      <div class="hint">
+        • Token 與加密密碼只會儲存在這台裝置的瀏覽器本機空間（localStorage）。<br />
+        • 填入加密密碼後，上傳到公開 Repo 的 <code>config.json</code> 與清單 A 臨時路線都會以 AES-256-GCM 加密，外人無法看到你的路線與站點。<br />
+        • Token 只需具備 <b>Contents (Read &amp; Write)</b> 與 <b>Actions (Read &amp; Write)</b> 權限，不再需要 Workflows 權限。
+      </div>
     </div>
   </section>
 </div>
@@ -591,71 +618,263 @@
 
 <script>
   const panelRoutes = { A: [], B: [] };
+  const panelSearchLoaded = { A: false, B: false };
+  const searchSeq = { A: 0, B: 0 };
+  const stopLoadSeq = { A: 0, B: 0 };
+  const etaSeq = { A: 0, B: 0 };
+
   let bookmarksA = [];
   let historyA = [];
   let activePreviewItemA = null;
-  const stopNameCache = {};
   let kmbAllRoutesCache = null;
+  let kmbStopsMapCache = null;
+  let kmbStopsMapPromise = null;
+  const ctbStopCache = {};
 
+  // ==================== 工具函式（安全轉義 / 數值限制 / Base64 / AES-GCM） ====================
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function clampNumber(val, fallback, min, max) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  }
+
+  function uint8ToBase64(bytes) {
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
+  function base64ToUint8(b64) {
+    const binary = atob(b64.replace(/\s+/g, ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  function toUtf8Base64(str) {
+    return uint8ToBase64(new TextEncoder().encode(str));
+  }
+
+  function fromUtf8Base64(b64) {
+    return new TextDecoder().decode(base64ToUint8(b64));
+  }
+
+  async function deriveAesKey(secret, salt, iterations) {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error('目前瀏覽環境不支援 Web Crypto 加密（請使用 HTTPS 網址開啟）');
+    }
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  async function encryptJson(obj, secret) {
+    const iterations = 200000;
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(secret, salt, iterations);
+    const plainBytes = new TextEncoder().encode(JSON.stringify(obj));
+    const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plainBytes);
+    return {
+      encrypted: true,
+      v: 1,
+      alg: 'PBKDF2-SHA256-AES256GCM',
+      iter: iterations,
+      salt: uint8ToBase64(salt),
+      iv: uint8ToBase64(iv),
+      ct: uint8ToBase64(new Uint8Array(cipherBuf))
+    };
+  }
+
+  async function decryptJson(envelope, secret) {
+    const iterations = Number(envelope.iter) || 200000;
+    const salt = base64ToUint8(envelope.salt);
+    const iv = base64ToUint8(envelope.iv);
+    const ct = base64ToUint8(envelope.ct);
+    const key = await deriveAesKey(secret, salt, iterations);
+    const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return JSON.parse(new TextDecoder().decode(plainBuf));
+  }
+
+  // ==================== 頁面切換與設定狀態 ====================
   function switchPage(page) {
     ['A', 'B', 'S'].forEach(p => {
       document.getElementById(`page_${p}`).classList.toggle('active', p === page);
       document.getElementById(`nav_${p}`).classList.toggle('active', p === page);
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // 延遲載入分頁的預設路線，避免開頁時一次送出過多請求
+    if ((page === 'A' || page === 'B') && !panelSearchLoaded[page]) {
+      panelSearchLoaded[page] = true;
+      searchUnifiedRoute(page);
+    }
   }
 
-  function updateTokenBadge() {
+  function updateSettingsBadges() {
     const token = document.getElementById('ghToken').value.trim();
-    const badge = document.getElementById('tokenBadge');
+    const secret = document.getElementById('configSecret').value.trim();
+
+    const tokenBadge = document.getElementById('tokenBadge');
     if (token) {
-      badge.textContent = '已連線';
-      badge.className = 'section-tag tag-ok';
+      tokenBadge.textContent = '已設定 Token';
+      tokenBadge.className = 'section-tag tag-ok';
     } else {
-      badge.textContent = '未設定 Token';
-      badge.className = 'section-tag tag-warn';
+      tokenBadge.textContent = '未設定 Token';
+      tokenBadge.className = 'section-tag tag-warn';
     }
+
+    const encBadge = document.getElementById('encryptBadge');
+    if (secret) {
+      encBadge.textContent = '🔐 已啟用加密';
+      encBadge.className = 'section-tag tag-ok';
+    } else {
+      encBadge.textContent = '🔓 未加密';
+      encBadge.className = 'section-tag tag-warn';
+    }
+  }
+
+  function updateAlarmLabelB() {
+    const mins = clampNumber(document.getElementById('alertMins_B').value, 20, 1, 60);
+    document.getElementById('alarmLabel_B').textContent = `⏰ 到站前 ${mins} 分鐘鬧鐘提醒（響鈴 30 秒）`;
+  }
+
+  function persistLiveParams() {
+    const alertMins = clampNumber(document.getElementById('alertMins_A').value, 20, 1, 60);
+    const liveDur = clampNumber(document.getElementById('liveDuration').value, 30, 5, 60);
+    document.getElementById('alertMins_A').value = alertMins;
+    document.getElementById('liveDuration').value = liveDur;
+    localStorage.setItem('live_alert_mins', String(alertMins));
+    localStorage.setItem('live_duration_mins', String(liveDur));
   }
 
   async function saveLocalSettings() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
+    const secret = document.getElementById('configSecret').value.trim();
     if (!repo || !token) return showBox('S', '請完整填寫 Repo 與 GitHub Token', false);
+
     localStorage.setItem('gh_repo', repo);
     localStorage.setItem('gh_token', token);
-    updateTokenBadge();
-    await loadExistingAutoConfig(repo, token);
-    renderPanelList('B');
-    showBox('S', '✅ 已儲存連線設定，並成功同步雲端清單 B！', true);
+    if (secret) {
+      localStorage.setItem('config_secret', secret);
+    } else {
+      localStorage.removeItem('config_secret');
+    }
+    updateSettingsBadges();
+
+    const btn = document.getElementById('saveSettingsBtn');
+    btn.disabled = true;
+    showBox('S', '⏳ 正在驗證 GitHub 連線並同步雲端清單 B...', true);
+
+    try {
+      // 1. 先驗證 Repo 與 Token 是否有效
+      const repoRes = await fetch(`https://api.github.com/repos/${repo}`, {
+        headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
+      });
+      if (repoRes.status === 401) {
+        return showBox('S', '❌ GitHub Token 無效或已過期（HTTP 401），請重新檢查 Token。', false);
+      }
+      if (repoRes.status === 404) {
+        return showBox('S', '❌ 找不到此 Repo 或 Token 沒有存取權限（HTTP 404）。', false);
+      }
+      if (!repoRes.ok) {
+        return showBox('S', `❌ GitHub 連線失敗（HTTP ${repoRes.status}）。`, false);
+      }
+
+      // 2. 讀取並解密雲端 config.json
+      const syncResult = await loadExistingAutoConfig(repo, token, secret);
+      renderPanelList('B');
+      if (!syncResult.ok) {
+        return showBox('S', `⚠️ 連線設定已儲存，但同步雲端清單 B 失敗：\n${syncResult.message}`, false);
+      }
+
+      const encHint = syncResult.encrypted
+        ? '（雲端設定檔為 AES 加密格式，已成功解密）'
+        : (secret ? '（雲端目前為舊版明文，到清單 B 按一次「儲存」即會升級為加密）' : '（未設定加密密碼，目前為明文模式）');
+      showBox('S', `✅ 驗證成功並已同步雲端清單 B！\n${encHint}`, true);
+    } catch (e) {
+      showBox('S', `❌ 驗證連線時發生網路錯誤：${e.message}`, false);
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   window.onload = async () => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('action') === 'stop') {
-      await stopCloudRun(params.get('run_id'));
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-
+    // 1. 立即從 localStorage 載入快取並渲染，零等待感
     try { panelRoutes.A = JSON.parse(localStorage.getItem('panel_routes_A') || '[]'); } catch (e) {}
     try { panelRoutes.B = JSON.parse(localStorage.getItem('panel_routes_B') || '[]'); } catch (e) {}
     try { bookmarksA = JSON.parse(localStorage.getItem('panel_bookmarks_A') || '[]'); } catch (e) {}
     try { historyA = JSON.parse(localStorage.getItem('panel_history_A') || '[]'); } catch (e) {}
 
+    const savedLiveAlert = localStorage.getItem('live_alert_mins');
+    const savedLiveDur = localStorage.getItem('live_duration_mins');
+    if (savedLiveAlert) document.getElementById('alertMins_A').value = clampNumber(savedLiveAlert, 20, 1, 60);
+    if (savedLiveDur) document.getElementById('liveDuration').value = clampNumber(savedLiveDur, 30, 5, 60);
+
     const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
     const token = localStorage.getItem('gh_token') || '';
+    const secret = localStorage.getItem('config_secret') || '';
     document.getElementById('repoPath').value = repo;
     document.getElementById('ghToken').value = token;
-    updateTokenBadge();
-
-    if (repo && token) {
-      await loadExistingAutoConfig(repo, token);
-    }
+    document.getElementById('configSecret').value = secret;
+    updateSettingsBadges();
+    updateAlarmLabelB();
 
     renderPanelList('A');
     renderPanelList('B');
     renderBookmarksA();
     renderHistoryA();
-    await Promise.all([searchUnifiedRoute('A'), searchUnifiedRoute('B')]);
+
+    // 2. 若由 Bark 通知點進來停止監控，優先執行停止且不浪費流量查預設路線
+    const params = new URLSearchParams(window.location.search);
+    const isStopAction = params.get('action') === 'stop';
+    if (isStopAction) {
+      await stopCloudRun(params.get('run_id'));
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    // 3. 背景非同步同步雲端清單 B（不阻塞主畫面）
+    if (repo && token) {
+      loadExistingAutoConfig(repo, token, secret).then(res => {
+        if (res.ok) {
+          renderPanelList('B');
+        } else if (res.code === 'DECRYPT_FAILED' || res.code === 'SECRET_REQUIRED') {
+          showBox('B', `🔐 ${res.message}`, false);
+        }
+      });
+    }
+
+    // 4. 非停止跳轉時，僅自動載入當前分頁 A（分頁 B 切換過去時再載入）
+    if (!isStopAction) {
+      panelSearchLoaded.A = true;
+      searchUnifiedRoute('A');
+    }
   };
 
   function showBox(panel, msg, isOk = true) {
@@ -768,8 +987,8 @@
     el.innerHTML = bookmarksA.map((r, idx) => `
       <div class="route-item">
         <div class="route-main">
-          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${r.route}</span><span class="route-dest">往${r.dest_name || ''}</span></div>
-          <div class="route-stop">📍 ${r.stop_name}</div>
+          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${escapeHtml(r.route)}</span><span class="route-dest">往${escapeHtml(r.dest_name || '')}</span></div>
+          <div class="route-stop">📍 ${escapeHtml(r.stop_name)}</div>
         </div>
         <div class="mini-actions">
           <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('bm', ${idx})">查班次</button>
@@ -790,8 +1009,8 @@
     el.innerHTML = historyA.map((r, idx) => `
       <div class="route-item">
         <div class="route-main">
-          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${r.route}</span><span class="route-dest">往${r.dest_name || ''}</span></div>
-          <div class="route-stop">📍 ${r.stop_name} · ${r.last_used || ''}</div>
+          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${escapeHtml(r.route)}</span><span class="route-dest">往${escapeHtml(r.dest_name || '')}</span></div>
+          <div class="route-stop">📍 ${escapeHtml(r.stop_name)} · ${escapeHtml(r.last_used || '')}</div>
         </div>
         <div class="mini-actions">
           <button type="button" class="mini-btn mini-eta" onclick="quickPreviewFromSaved('hist', ${idx})">查班次</button>
@@ -802,16 +1021,40 @@
     `).join('') + `<div style="text-align:right; margin-top:6px;"><span style="font-size:0.8rem; color:var(--danger); font-weight:600; cursor:pointer;" onclick="clearHistoryA()">🗑️ 清空歷史記錄</span></div>`;
   }
 
-  // ==================== 路線查詢與 ETA ====================
-  async function loadExistingAutoConfig(repo, token) {
+  // ==================== 雲端設定同步（支援 AES 解密與完整錯誤回報） ====================
+  async function loadExistingAutoConfig(repo, token, secret = '') {
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/contents/config.json`, {
         headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
       });
-      if (!res.ok) return;
+      if (res.status === 401) return { ok: false, code: 'UNAUTHORIZED', message: 'GitHub Token 無效或已過期（401）。' };
+      if (res.status === 404) return { ok: false, code: 'NOT_FOUND', message: '找不到 config.json 或 Token 權限不足（404）。' };
+      if (!res.ok) return { ok: false, code: 'HTTP_ERROR', message: `讀取 config.json 失敗（HTTP ${res.status}）。` };
+
       const data = await res.json();
-      const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-      const cfg = JSON.parse(decoded);
+      const rawObj = JSON.parse(fromUtf8Base64(data.content));
+      let cfg = rawObj;
+      let isEncrypted = false;
+
+      if (rawObj && rawObj.encrypted === true) {
+        isEncrypted = true;
+        if (!secret) {
+          return {
+            ok: false,
+            code: 'SECRET_REQUIRED',
+            message: '雲端 config.json 已加密，請到「雲端設定」填入加密密碼（CONFIG_SECRET）才能同步清單 B。'
+          };
+        }
+        try {
+          cfg = await decryptJson(rawObj, secret);
+        } catch (err) {
+          return {
+            ok: false,
+            code: 'DECRYPT_FAILED',
+            message: '加密密碼錯誤，無法解密雲端 config.json（請確認與 GitHub Secrets 的 CONFIG_SECRET 一致）。'
+          };
+        }
+      }
 
       if (Array.isArray(cfg.routes)) {
         panelRoutes.B = cfg.routes;
@@ -821,27 +1064,80 @@
         document.getElementById('startTime').value =
           `${String(cfg.start_hour).padStart(2, '0')}:${String(cfg.start_minute).padStart(2, '0')}`;
       }
-      if (cfg.duration_minutes) document.getElementById('duration').value = cfg.duration_minutes;
-      if (cfg.alert_within_minutes) document.getElementById('alertMins').value = cfg.alert_within_minutes;
+      if (cfg.duration_minutes) {
+        document.getElementById('duration').value = clampNumber(cfg.duration_minutes, 45, 5, 60);
+      }
+      if (cfg.alert_within_minutes) {
+        document.getElementById('alertMins_B').value = clampNumber(cfg.alert_within_minutes, 20, 1, 60);
+        updateAlarmLabelB();
+      }
       if (cfg.weekdays_only !== undefined) document.getElementById('weekdaysOnly').value = String(cfg.weekdays_only);
       if (cfg.alarm_enabled !== undefined) document.getElementById('alarmEnabled').value = String(cfg.alarm_enabled);
-    } catch (e) {}
+
+      return { ok: true, encrypted: isEncrypted };
+    } catch (e) {
+      return { ok: false, code: 'NETWORK_ERROR', message: e.message || '讀取失敗' };
+    }
   }
 
-  async function getStopName(company, stopId) {
-    const cacheKey = `${company}_${stopId}`;
-    if (stopNameCache[cacheKey]) return stopNameCache[cacheKey];
+  // ==================== 路線查詢與 ETA（九巴批次站名快取 + 座標聯營配對） ====================
+  async function ensureKmbStopsMap() {
+    if (kmbStopsMapCache) return kmbStopsMapCache;
+    if (!kmbStopsMapPromise) {
+      kmbStopsMapPromise = fetch('https://data.etabus.gov.hk/v1/transport/kmb/stop')
+        .then(r => r.json())
+        .then(json => {
+          const map = {};
+          for (const s of (json.data || [])) {
+            map[s.stop] = {
+              name_tc: s.name_tc || s.stop,
+              lat: Number(s.lat),
+              long: Number(s.long)
+            };
+          }
+          kmbStopsMapCache = map;
+          return map;
+        })
+        .catch(() => {
+          kmbStopsMapPromise = null;
+          return null;
+        });
+    }
+    return kmbStopsMapPromise;
+  }
+
+  async function getStopInfo(company, stopId) {
+    if (company === 'KMB') {
+      const map = await ensureKmbStopsMap();
+      if (map && map[stopId]) return map[stopId];
+      try {
+        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop/${stopId}`);
+        const json = await res.json();
+        const info = {
+          name_tc: json.data?.name_tc || stopId,
+          lat: Number(json.data?.lat),
+          long: Number(json.data?.long)
+        };
+        if (map) map[stopId] = info;
+        return info;
+      } catch (e) {
+        return { name_tc: stopId, lat: NaN, long: NaN };
+      }
+    }
+
+    if (ctbStopCache[stopId]) return ctbStopCache[stopId];
     try {
-      const url = company === 'KMB'
-        ? `https://data.etabus.gov.hk/v1/transport/kmb/stop/${stopId}`
-        : `https://rt.data.gov.hk/v2/transport/citybus/stop/${stopId}`;
-      const res = await fetch(url);
+      const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/stop/${stopId}`);
       const json = await res.json();
-      const name = json.data?.name_tc || stopId;
-      stopNameCache[cacheKey] = name;
-      return name;
+      const info = {
+        name_tc: json.data?.name_tc || stopId,
+        lat: Number(json.data?.lat),
+        long: Number(json.data?.long)
+      };
+      ctbStopCache[stopId] = info;
+      return info;
     } catch (e) {
-      return stopId;
+      return { name_tc: stopId, lat: NaN, long: NaN };
     }
   }
 
@@ -849,10 +1145,30 @@
     return (name || '').replace(/\(.*?\)/g, '').replace(/（.*?）/g, '').replace(/\s+/g, '').trim();
   }
 
+  function distanceMeters(lat1, lon1, lat2, lon2) {
+    if (!Number.isFinite(lat1) || !Number.isFinite(lon1) || !Number.isFinite(lat2) || !Number.isFinite(lon2)) {
+      return Infinity;
+    }
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function destNamesMatch(a, b) {
+    const na = normalizeStopName(a);
+    const nb = normalizeStopName(b);
+    if (!na || !nb) return false;
+    return na === nb || (na.length >= 2 && nb.includes(na)) || (nb.length >= 2 && na.includes(nb));
+  }
+
   async function searchUnifiedRoute(panel) {
     const route = document.getElementById(`routeInput_${panel}`).value.trim().toUpperCase();
     if (!route) return;
 
+    const mySeq = ++searchSeq[panel];
     const boundSelect = document.getElementById(`boundSelect_${panel}`);
     const stopSelect = document.getElementById(`stopSelect_${panel}`);
     boundSelect.innerHTML = '<option value="">搜尋九巴／城巴中...</option>';
@@ -860,8 +1176,11 @@
     document.getElementById(`next3_${panel}`).innerHTML = '<span class="hint">查詢中...</span>';
 
     try {
+      // 同步預熱九巴全部站名快取（僅首次會發 1 個請求）
+      ensureKmbStopsMap();
+
       if (!kmbAllRoutesCache) {
-        const kRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/`);
+        const kRes = await fetch('https://data.etabus.gov.hk/v1/transport/kmb/route/');
         const kJson = await kRes.json();
         kmbAllRoutesCache = kJson.data || [];
       }
@@ -871,19 +1190,23 @@
       try {
         const cRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${route}`);
         const cJson = await cRes.json();
-        if (cJson.data && cJson.data.route) ctbData = cJson.data;
+        if (cJson.data && cJson.data.route) ctbData = { ...cJson.data };
       } catch (e) {}
 
+      if (mySeq !== searchSeq[panel]) return; // 已被更新的查詢取代
+
+      const hasMainService = kmbMatches.some(m => String(m.service_type) === '1');
       const directionOptions = [];
 
       kmbMatches.forEach(m => {
-        const sources = [{ company: 'KMB', route: m.route, bound: m.bound, service_type: m.service_type }];
-        if (ctbData) {
-          const kDest = normalizeStopName(m.dest_tc);
-          if (normalizeStopName(ctbData.dest_tc) === kDest || normalizeStopName(ctbData.dest_tc).includes(kDest) || kDest.includes(normalizeStopName(ctbData.dest_tc))) {
+        const sources = [{ company: 'KMB', route: m.route, bound: m.bound, service_type: String(m.service_type) }];
+        const canAttachCtb = ctbData && (!hasMainService || String(m.service_type) === '1');
+
+        if (canAttachCtb) {
+          if (!ctbData._usedO && destNamesMatch(ctbData.dest_tc, m.dest_tc)) {
             sources.push({ company: 'CTB', route: ctbData.route, bound: 'O', service_type: '1' });
             ctbData._usedO = true;
-          } else if (normalizeStopName(ctbData.orig_tc) === kDest || normalizeStopName(ctbData.orig_tc).includes(kDest) || kDest.includes(normalizeStopName(ctbData.orig_tc))) {
+          } else if (!ctbData._usedI && destNamesMatch(ctbData.orig_tc, m.dest_tc)) {
             sources.push({ company: 'CTB', route: ctbData.route, bound: 'I', service_type: '1' });
             ctbData._usedI = true;
           }
@@ -891,7 +1214,7 @@
         const compTag = sources.length > 1 ? '九巴＋城巴' : '九巴';
         directionOptions.push({
           route, orig_name: m.orig_tc, dest_name: m.dest_tc,
-          label: `往 ${m.dest_tc}（${compTag}${m.service_type !== '1' ? ' 特別班' + m.service_type : ''}）`,
+          label: `往 ${m.dest_tc}（${compTag}${String(m.service_type) !== '1' ? ' 特別班' + m.service_type : ''}）`,
           sources
         });
       });
@@ -930,6 +1253,7 @@
 
       await loadUnifiedStops(panel);
     } catch (e) {
+      if (mySeq !== searchSeq[panel]) return;
       showBox(panel, '讀取路線失敗：' + e.message, false);
     }
   }
@@ -943,23 +1267,78 @@
     const json = await res.json();
     const rawStops = json.data || [];
 
+    if (src.company === 'KMB') {
+      await ensureKmbStopsMap();
+    }
+
     return Promise.all(rawStops.map(async s => {
-      const name = await getStopName(src.company, s.stop);
-      return { seq: Number(s.seq), stop_id: s.stop, name, normName: normalizeStopName(name) };
+      const info = await getStopInfo(src.company, s.stop);
+      return {
+        seq: Number(s.seq),
+        stop_id: s.stop,
+        name: info.name_tc,
+        normName: normalizeStopName(info.name_tc),
+        lat: info.lat,
+        long: info.long
+      };
     }));
+  }
+
+  function findBestSecondaryStop(st, secondaryStops) {
+    if (!secondaryStops.length) return null;
+
+    // 1. 站名完全吻合（若有同名站則挑距離最近者）
+    const exactMatches = secondaryStops.filter(s2 => s2.normName && s2.normName === st.normName);
+    if (exactMatches.length === 1) return exactMatches[0];
+    if (exactMatches.length > 1) {
+      return exactMatches.sort(
+        (a, b) => distanceMeters(st.lat, st.long, a.lat, a.long) - distanceMeters(st.lat, st.long, b.lat, b.long)
+      )[0];
+    }
+
+    // 2. 站名部分包含且距離在 350 公尺內（若無座標則允許比對）
+    const subMatches = secondaryStops.filter(s2 => {
+      const nameHit = (s2.normName.length >= 2 && st.normName.includes(s2.normName)) ||
+        (st.normName.length >= 2 && s2.normName.includes(st.normName));
+      if (!nameHit) return false;
+      const dist = distanceMeters(st.lat, st.long, s2.lat, s2.long);
+      return !Number.isFinite(dist) || dist <= 350;
+    });
+    if (subMatches.length) {
+      return subMatches.sort(
+        (a, b) => distanceMeters(st.lat, st.long, a.lat, a.long) - distanceMeters(st.lat, st.long, b.lat, b.long)
+      )[0];
+    }
+
+    // 3. 兩間公司站名寫法不同，但 GPS 距離在 120 公尺內的最接近站點
+    let closest = null;
+    let bestDist = 120;
+    for (const s2 of secondaryStops) {
+      const dist = distanceMeters(st.lat, st.long, s2.lat, s2.long);
+      if (dist < bestDist) {
+        bestDist = dist;
+        closest = s2;
+      }
+    }
+    return closest;
   }
 
   async function loadUnifiedStops(panel) {
     const val = document.getElementById(`boundSelect_${panel}`).value;
     if (!val) return;
     const dirObj = JSON.parse(val);
+    const mySeq = ++stopLoadSeq[panel];
     const stopSelect = document.getElementById(`stopSelect_${panel}`);
     stopSelect.innerHTML = '<option value="">正在讀取車站列表...</option>';
 
     try {
       const primarySrc = dirObj.sources[0];
-      const primaryStops = await fetchCompanyStopsWithNames(primarySrc);
-      let secondaryStops = dirObj.sources.length > 1 ? await fetchCompanyStopsWithNames(dirObj.sources[1]) : [];
+      const [primaryStops, secondaryStops] = await Promise.all([
+        fetchCompanyStopsWithNames(primarySrc),
+        dirObj.sources.length > 1 ? fetchCompanyStopsWithNames(dirObj.sources[1]) : Promise.resolve([])
+      ]);
+
+      if (mySeq !== stopLoadSeq[panel]) return;
 
       if (!primaryStops.length) {
         stopSelect.innerHTML = '<option value="">此方向無站點資料</option>';
@@ -967,13 +1346,13 @@
       }
 
       stopSelect.innerHTML = '';
-      primaryStops.forEach((st, idx) => {
+      primaryStops.forEach(st => {
         const itemSources = [{ ...primarySrc, stop_seq: st.seq, stop_id: st.stop_id }];
         if (dirObj.sources.length > 1 && secondaryStops.length > 0) {
-          let match = secondaryStops.find(s2 => s2.normName === st.normName)
-            || secondaryStops.find(s2 => (s2.normName.length >= 2 && st.normName.includes(s2.normName)) || (st.normName.length >= 2 && s2.normName.includes(st.normName)))
-            || secondaryStops[idx];
-          if (match) itemSources.push({ ...dirObj.sources[1], stop_seq: match.seq, stop_id: match.stop_id });
+          const match = findBestSecondaryStop(st, secondaryStops);
+          if (match) {
+            itemSources.push({ ...dirObj.sources[1], stop_seq: match.seq, stop_id: match.stop_id });
+          }
         }
 
         const opt = document.createElement('option');
@@ -984,6 +1363,7 @@
 
       await previewNext3(panel);
     } catch (e) {
+      if (mySeq !== stopLoadSeq[panel]) return;
       stopSelect.innerHTML = '<option value="">讀取站點失敗，請重試</option>';
     }
   }
@@ -993,9 +1373,10 @@
       ? `https://data.etabus.gov.hk/v1/transport/kmb/eta/${src.stop_id}/${src.route}/${src.service_type}`
       : `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${src.stop_id}/${src.route}`;
     const res = await fetch(url);
+    if (!res.ok) return [];
     const json = await res.json();
     const now = Date.now();
-    const valid = [];
+    let valid = [];
 
     for (const r of (json.data || [])) {
       if (r.dir !== src.bound || !r.eta) continue;
@@ -1006,29 +1387,47 @@
         const d = new Date(etaMs);
         valid.push({
           company: src.company,
+          seq: r.seq,
           minsLeft: Math.max(0, Math.round(diffMins)),
           clock: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
           remark: r.rmk_tc || ''
         });
       }
     }
+
+    // 若指定站序有吻合資料則優先過濾（避免循環線同站重複混入），否則降級保留
+    if (src.stop_seq !== undefined && src.stop_seq !== null && valid.length) {
+      const targetSeq = Number(src.stop_seq);
+      const seqMatched = valid.filter(v => v.seq !== undefined && v.seq !== null && Number(v.seq) === targetSeq);
+      if (seqMatched.length) valid = seqMatched;
+    }
+
     return valid;
   }
 
   async function fetchMergedNext3(routeItem) {
-    const sources = routeItem.sources || [{ company: routeItem.company || 'KMB', route: routeItem.route, bound: routeItem.bound, service_type: routeItem.service_type || '1', stop_id: routeItem.stop_id }];
+    const sources = routeItem.sources || [{
+      company: routeItem.company || 'KMB',
+      route: routeItem.route,
+      bound: routeItem.bound,
+      service_type: routeItem.service_type || '1',
+      stop_seq: routeItem.stop_seq,
+      stop_id: routeItem.stop_id
+    }];
     const results = await Promise.all(sources.map(src => fetchSingleSourceEtas(src).catch(() => [])));
     return results.flat().sort((a, b) => a.minsLeft - b.minsLeft).slice(0, 3);
   }
 
   async function renderNext3ToBox(panel, routeItem) {
+    const mySeq = ++etaSeq[panel];
+
     if (panel === 'A') {
       const infoEl = document.getElementById('previewInfo_A');
       if (infoEl && routeItem) {
         infoEl.style.display = 'block';
         infoEl.innerHTML = `
-          <div class="route-head">${getBadgeHtml(routeItem)}<span class="route-num">${routeItem.route} 號</span><span class="route-dest">往${routeItem.dest_name || ''}</span></div>
-          <div class="route-stop">📍 ${routeItem.stop_name || ''}</div>
+          <div class="route-head">${getBadgeHtml(routeItem)}<span class="route-num">${escapeHtml(routeItem.route)} 號</span><span class="route-dest">往${escapeHtml(routeItem.dest_name || '')}</span></div>
+          <div class="route-stop">📍 ${escapeHtml(routeItem.stop_name || '')}</div>
         `;
       }
     }
@@ -1037,6 +1436,8 @@
     box.innerHTML = '<span class="hint">更新班次中...</span>';
     try {
       const list = await fetchMergedNext3(routeItem);
+      if (mySeq !== etaSeq[panel]) return;
+
       if (!list.length) {
         box.innerHTML = '<span class="hint">目前暫無即將到站的班次資料。</span>';
         return;
@@ -1050,12 +1451,13 @@
               <span class="eta-num">${b.minsLeft === 0 ? '即將' : b.minsLeft}</span>
               <span class="eta-unit">${b.minsLeft === 0 ? '到達' : '分鐘'}</span>
             </span>
-            ${b.remark ? `<span class="hint" style="margin:0;">(${b.remark})</span>` : ''}
+            ${b.remark ? `<span class="hint" style="margin:0;">(${escapeHtml(b.remark)})</span>` : ''}
           </div>
-          <div class="eta-clock">${b.clock}</div>
+          <div class="eta-clock">${escapeHtml(b.clock)}</div>
         </div>
       `).join('');
     } catch (e) {
+      if (mySeq !== etaSeq[panel]) return;
       box.innerHTML = '<span class="hint">查詢班次失敗，請按刷新重試。</span>';
     }
   }
@@ -1114,8 +1516,8 @@
     el.innerHTML = list.map((r, idx) => `
       <div class="route-item">
         <div class="route-main">
-          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${r.route}</span><span class="route-dest">往${r.dest_name || ''}</span></div>
-          <div class="route-stop">📍 ${r.stop_name}</div>
+          <div class="route-head">${getBadgeHtml(r)}<span class="route-num">${escapeHtml(r.route)}</span><span class="route-dest">往${escapeHtml(r.dest_name || '')}</span></div>
+          <div class="route-stop">📍 ${escapeHtml(r.stop_name)}</div>
         </div>
         <button type="button" class="mini-btn mini-del" onclick="removeRouteFromPanel('${panel}', ${idx})">移除</button>
       </div>
@@ -1126,6 +1528,7 @@
   async function triggerLiveCloud() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
+    const secret = document.getElementById('configSecret').value.trim();
     if (!repo || !token) {
       switchPage('S');
       return showBox('S', '請先填寫 GitHub Repo 與 Token，才能啟動鎖屏雲端監控', false);
@@ -1137,13 +1540,16 @@
 
     localStorage.setItem('gh_repo', repo);
     localStorage.setItem('gh_token', token);
+    persistLiveParams();
 
-    const alertMins = String(Number(document.getElementById('alertMins').value) || 20);
-    const liveDur = String(Number(document.getElementById('liveDuration').value) || 30);
+    const alertMins = String(clampNumber(document.getElementById('alertMins_A').value, 20, 1, 60));
+    const liveDur = String(clampNumber(document.getElementById('liveDuration').value, 30, 5, 60));
 
     try {
       document.getElementById('liveCloudBtn').disabled = true;
       showBox('A', '⏳ 正在啟動清單 A 鎖屏雲端監控...', true);
+
+      const routesPayload = secret ? await encryptJson(targets, secret) : targets;
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
         method: 'POST',
         headers: {
@@ -1154,7 +1560,7 @@
         body: JSON.stringify({
           ref: 'main',
           inputs: {
-            routes_json: JSON.stringify(targets),
+            routes_json: JSON.stringify(routesPayload),
             alert_within_minutes: alertMins,
             duration_minutes: liveDur
           }
@@ -1162,19 +1568,16 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || '觸發失敗，請確認 Token 具備 Actions 與 Workflows 權限');
+        throw new Error(err.message || '觸發失敗，請確認 Token 具備 Actions (Read & Write) 權限');
       }
       recordHistoryA(targets);
-      showBox('A', `🚀 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）！\n已存入追蹤歷史，現在可以安心鎖屏。`, true);
+      const encTag = secret ? '（路線已加密傳送）' : '';
+      showBox('A', `🚀 雲端監控已啟動（持續 ${liveDur} 分鐘，門檻 ≤${alertMins} 分鐘）${encTag}！\n已存入追蹤歷史，現在可以安心鎖屏。`, true);
     } catch (e) {
       showBox('A', e.message, false);
     } finally {
       document.getElementById('liveCloudBtn').disabled = false;
     }
-  }
-
-  function toUtf8Base64(str) {
-    return btoa(unescape(encodeURIComponent(str)));
   }
 
   async function updateGitHubFile(repo, token, path, contentStr, message) {
@@ -1195,14 +1598,15 @@
       body: JSON.stringify({ message, content: toUtf8Base64(contentStr), sha })
     });
     if (!putRes.ok) {
-      const err = await putRes.json();
-      throw new Error(`${path} 更新失敗：${err.message}`);
+      const err = await putRes.json().catch(() => ({}));
+      throw new Error(`${path} 更新失敗：${err.message || 'HTTP ' + putRes.status}`);
     }
   }
 
   async function saveAutoToGitHub() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
+    const secret = document.getElementById('configSecret').value.trim();
     if (!repo || !token) {
       switchPage('S');
       return showBox('S', '請先填寫 GitHub Repo 與 Token', false);
@@ -1212,79 +1616,37 @@
     localStorage.setItem('gh_repo', repo);
     localStorage.setItem('gh_token', token);
 
-    const [hh, mm] = document.getElementById('startTime').value.split(':').map(Number);
-    const duration = Number(document.getElementById('duration').value);
-    const alertMins = Number(document.getElementById('alertMins').value);
+    const [hh, mm] = (document.getElementById('startTime').value || '09:40').split(':').map(Number);
+    const duration = clampNumber(document.getElementById('duration').value, 45, 5, 60);
+    const alertMins = clampNumber(document.getElementById('alertMins_B').value, 20, 1, 60);
+    document.getElementById('duration').value = duration;
+    document.getElementById('alertMins_B').value = alertMins;
+    updateAlarmLabelB();
+
     const weekdaysOnly = document.getElementById('weekdaysOnly').value === 'true';
     const alarmEnabled = document.getElementById('alarmEnabled').value === 'true';
 
-    let utcHour = (hh - 8 + 24) % 24;
-    const dayField = weekdaysOnly ? '1-5' : '*';
-    const cronExpr = `${mm} ${utcHour} * * ${dayField}`;
-
     const configObj = {
       alert_within_minutes: alertMins,
-      start_hour: hh,
-      start_minute: mm,
+      start_hour: Number.isFinite(hh) ? hh : 9,
+      start_minute: Number.isFinite(mm) ? mm : 40,
       duration_minutes: duration,
       weekdays_only: weekdaysOnly,
       alarm_enabled: alarmEnabled,
       routes: panelRoutes.B
     };
 
-    const workflowYaml = `name: KMB & CTB Bus ETA Tracker
-
-on:
-  # schedule:
-  #   - cron: '${cronExpr}'
-  workflow_dispatch:
-    inputs:
-      routes_json:
-        description: '清單 A 臨時路線 JSON'
-        required: false
-        default: ''
-      alert_within_minutes:
-        description: '倒數門檻（分鐘）'
-        required: false
-        default: ''
-      duration_minutes:
-        description: '持續監控（分鐘）'
-        required: false
-        default: ''
-
-jobs:
-  track-bus:
-    runs-on: ubuntu-latest
-    timeout-minutes: ${Math.max(duration + 15, 75)}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install requests
-
-      - name: Run Bus Tracker
-        env:
-          TZ: Asia/Hong_Kong
-          BARK_KEY: \${{ secrets.BARK_KEY }}
-          OVERRIDE_ROUTES_JSON: \${{ inputs.routes_json }}
-          OVERRIDE_ALERT_MINS: \${{ inputs.alert_within_minutes }}
-          OVERRIDE_DURATION_MINS: \${{ inputs.duration_minutes }}
-        run: python -u tracker.py
-`;
-
     try {
       document.getElementById('saveBtn').disabled = true;
       showBox('B', '⏳ 正在同步清單 B 設定到雲端...', true);
-      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(configObj, null, 2), `Update ${panelRoutes.B.length} list-B routes`);
-      await updateGitHubFile(repo, token, '.github/workflows/bus_tracker.yml', workflowYaml, `Update workflow config`);
-      const alarmText = alarmEnabled ? '（已開啟 20 分鐘前鬧鐘）' : '（鬧鐘已關閉）';
-      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個項目）${alarmText}！`, true);
+
+      const filePayload = secret ? await encryptJson(configObj, secret) : configObj;
+      // 僅更新 config.json，不再改寫 workflow YAML，降低 Token 權限需求且 commit 訊息不洩露路線細節
+      await updateGitHubFile(repo, token, 'config.json', JSON.stringify(filePayload, null, 2), 'Update bus tracker config');
+
+      const alarmText = alarmEnabled ? `（已開啟 ${alertMins} 分鐘前鬧鐘）` : '（鬧鐘已關閉）';
+      const encText = secret ? '\n🔐 已使用 AES-256-GCM 加密儲存。' : '\n🔓 提醒：未設定加密密碼，目前以明文儲存。';
+      showBox('B', `✅ 清單 B 已儲存（共 ${panelRoutes.B.length} 個項目）${alarmText}！${encText}`, true);
     } catch (e) {
       showBox('B', e.message, false);
     } finally {
@@ -1300,6 +1662,10 @@ jobs:
       return showBox('S', '請先填寫 GitHub Repo 與 Token', false);
     }
 
+    const btn = document.getElementById('triggerAutoNowBtn');
+    btn.disabled = true;
+    showBox('B', '⏳ 正在啟動清單 B 雲端監控...', true);
+
     try {
       const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/dispatches`, {
         method: 'POST',
@@ -1310,15 +1676,21 @@ jobs:
         },
         body: JSON.stringify({ ref: 'main' })
       });
-      if (!res.ok) throw new Error('觸發失敗，請確認 Token 有效且具備 Actions 與 Workflows 權限');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || '觸發失敗，請確認 Token 有效且具備 Actions (Read & Write) 權限');
+      }
       showBox('B', '🚀 已啟動清單 B 雲端監控！現在可以鎖定螢幕。', true);
     } catch (e) {
       showBox('B', e.message, false);
+    } finally {
+      btn.disabled = false;
     }
   }
 
   async function stopCloudRun(runId) {
     const banner = document.getElementById('stopBanner');
+    const pillBtn = document.getElementById('stopPillBtn');
     const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
     const token = localStorage.getItem('gh_token') || '';
 
@@ -1334,6 +1706,7 @@ jobs:
       return;
     }
 
+    pillBtn.disabled = true;
     setBanner('⏳ 正在停止雲端監控...', true);
     const headers = {
       'Authorization': `Bearer ${token}`,
@@ -1350,21 +1723,34 @@ jobs:
           setBanner('✅ 已停止本次巴士雲端監控！通知不會再更新。', true);
           return;
         }
+        if (res.status === 409) {
+          setBanner('ℹ️ 此通知對應的雲端監控任務已經結束。', true);
+          return;
+        }
       }
 
-      const listRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/runs?status=in_progress`, { headers });
+      // 同時涵蓋執行中（in_progress）與剛觸發仍在排隊（queued / waiting / pending / requested）的任務
+      const listRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/runs?per_page=10`, { headers });
+      if (!listRes.ok) {
+        throw new Error(`讀取任務列表失敗（HTTP ${listRes.status}）`);
+      }
       const listData = await listRes.json();
-      const runs = listData.workflow_runs || [];
+      const activeStatuses = new Set(['in_progress', 'queued', 'waiting', 'pending', 'requested']);
+      const runs = (listData.workflow_runs || []).filter(r => activeStatuses.has(r.status));
+
       if (!runs.length) {
-        setBanner('ℹ️ 目前沒有正在執行中的雲端監控任務。', true);
+        setBanner('ℹ️ 目前沒有正在執行或排隊中的雲端監控任務。', true);
         return;
       }
+
       await Promise.all(runs.map(r =>
         fetch(`https://api.github.com/repos/${repo}/actions/runs/${r.id}/cancel`, { method: 'POST', headers })
       ));
-      setBanner(`✅ 已停止共 ${runs.length} 個執行中的雲端監控任務！`, true);
+      setBanner(`✅ 已停止共 ${runs.length} 個執行中／排隊中的雲端監控任務！`, true);
     } catch (e) {
       setBanner('❌ 停止失敗：' + e.message, false);
+    } finally {
+      pillBtn.disabled = false;
     }
   }
 </script>
