@@ -1,25 +1,9 @@
 {
-  "alert_within_minutes": 20,
-  "start_hour": 9,
-  "start_minute": 40,
-  "duration_minutes": 45,
-  "weekdays_only": true,
-  "alarm_enabled": true,
-  "routes": [
-    {
-      "route": "23",
-      "dest_name": "順利(循環線)",
-      "stop_name": "順安邨安頌樓",
-      "sources": [
-        {
-          "company": "KMB",
-          "route": "23",
-          "bound": "O",
-          "service_type": "1",
-          "stop_seq": 13,
-          "stop_id": "F1B974EDD8C15DBC"
-        }
-      ]
-    }
-  ]
+  "encrypted": true,
+  "v": 1,
+  "alg": "PBKDF2-SHA256-AES256GCM",
+  "iter": 200000,
+  "salt": "ghezJYUMTyfDlBkwG5coOA==",
+  "iv": "sXidSmck7T5HplaJ",
+  "ct": "2wAF96v0Y4tMjm90wjgFbV3mywR0oHXSMmVsnWvO3+e6i/+stARHrhjBBngt9adSmqTZtInlBl39MsPY/JKGDEXJHsExQ6DUKwaSYyoZiiyTm4Vp9qyeZ8vwQxW0FxMDRxlek9lsKW18UTZ9UdSlcocH+LUbrXGpdojmu23/FUas34Mcqz7B18NYuM7stOh9CFplKYDkXS+fEqdUUKE0W9Q5fIFDOYM4t/JBGji3Iwf4/bFM13opcmHC8iU+7mseDLKfHlgz/qR+vfBPeOXjX9vdXd3rKxi6KCoNy+tIijDKpir+2BLlgBzjvXLpwHXnwJSKnhHXOweirRoo86PmDdNuec9cpkFEDuNlrrxU0Ek+bu2UvUI/vukUTZMRxkuUAFVODJqpTGVdisqivKK8gLJP0pS+kUSap0ACdjtsk+LHxtECDxZBavMvbB5EVm7jJtJH8zX2bWECbXEG"
 }
