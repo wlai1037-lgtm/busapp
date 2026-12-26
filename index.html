@@ -1707,13 +1707,18 @@
   async function stopCloudRun(runId) {
     const banner = document.getElementById('stopBanner');
     const pillBtn = document.getElementById('stopPillBtn');
-    const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
-    const token = localStorage.getItem('gh_token') || '';
+    const repo = (localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp').trim();
+    const token = (localStorage.getItem('gh_token') || '').trim();
 
     const setBanner = (msg, ok) => {
       banner.textContent = msg;
       banner.className = 'status-box ' + (ok ? 'ok' : 'err');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleUnauthorized = () => {
+      switchPage('S');
+      setBanner('❌ GitHub Token 已過期或無效（HTTP 401）。\n請在此頁重新填入有效的 Token 並儲存。\n（提醒：iPhone「加到主畫面」App 與 Bark 開啟的 Safari 分開儲存資料，兩邊都要更新 Token）', false);
     };
 
     if (!token) {
@@ -1743,10 +1748,22 @@
           setBanner('ℹ️ 此通知對應的雲端監控任務已經結束。', true);
           return;
         }
+        if (res.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        if (res.status === 403) {
+          setBanner('❌ 停止失敗（HTTP 403）：Token 權限不足，請確認具備 Actions (Read & Write) 權限。', false);
+          return;
+        }
       }
 
       // 同時涵蓋執行中（in_progress）與剛觸發仍在排隊（queued / waiting / pending / requested）的任務
       const listRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/bus_tracker.yml/runs?per_page=10`, { cache: 'no-store', headers });
+      if (listRes.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       if (!listRes.ok) {
         throw new Error(`讀取任務列表失敗（HTTP ${listRes.status}）`);
       }
