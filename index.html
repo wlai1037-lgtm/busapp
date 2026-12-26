@@ -583,10 +583,43 @@
       <input id="repoPath" type="text" value="wlai1037-lgtm/busapp" />
 
       <label>GitHub Personal Access Token</label>
-      <input id="ghToken" type="password" placeholder="github_pat_..." />
+      <div class="row">
+        <div style="flex:3">
+          <input id="ghToken" type="password" placeholder="github_pat_..." />
+        </div>
+        <div style="flex:1">
+          <button type="button" class="btn-secondary" style="margin-top:0; padding:10px 8px; font-size:0.84rem;" onclick="copyInputValue('ghToken', 'GitHub Token')">📋 複製</button>
+        </div>
+      </div>
 
       <label>🔐 設定檔加密密碼（CONFIG_SECRET，強烈建議設定）</label>
-      <input id="configSecret" type="password" placeholder="自訂密碼，須與 GitHub Secrets 的 CONFIG_SECRET 相同" />
+      <div class="row">
+        <div style="flex:3">
+          <input id="configSecret" type="password" placeholder="自訂密碼，須與 GitHub Secrets 的 CONFIG_SECRET 相同" />
+        </div>
+        <div style="flex:1">
+          <button type="button" class="btn-secondary" style="margin-top:0; padding:10px 8px; font-size:0.84rem;" onclick="copyInputValue('configSecret', '加密密碼')">📋 複製</button>
+        </div>
+      </div>
+
+      <label>⚡ 點擊 Bark 通知的停止方式</label>
+      <select id="stopMode" onchange="toggleStopShortcutRow()">
+        <option value="shortcut">iPhone 捷徑背景直停（推薦，免開 Safari）</option>
+        <option value="web">開啟網頁停止（Safari）</option>
+      </select>
+
+      <div id="stopShortcutRow">
+        <label>停止監控捷徑名稱（需與 iPhone 捷徑名稱完全一致）</label>
+        <div class="row">
+          <div style="flex:3">
+            <input id="stopShortcutName" type="text" value="停止巴士監控" placeholder="停止巴士監控" />
+          </div>
+          <div style="flex:1">
+            <button type="button" class="btn-secondary" style="margin-top:0; padding:10px 8px; font-size:0.84rem;" onclick="copyInputValue('stopShortcutName', '捷徑名稱')">📋 複製</button>
+          </div>
+        </div>
+        <div class="hint">修改停止方式或捷徑名稱後，記得在「🌙 每日排程」按一次儲存，即會同步生效於清單 A 與清單 B。</div>
+      </div>
 
       <button type="button" id="saveSettingsBtn" class="btn-live-add" onclick="saveLocalSettings()">💾 儲存連線設定並驗證同步</button>
       <div id="status_S" class="status-box"></div>
@@ -774,14 +807,42 @@
     localStorage.setItem('live_duration_mins', String(liveDur));
   }
 
+  function toggleStopShortcutRow() {
+    const mode = document.getElementById('stopMode').value;
+    document.getElementById('stopShortcutRow').style.display = mode === 'shortcut' ? 'block' : 'none';
+  }
+
+  async function copyInputValue(inputId, label) {
+    const val = (document.getElementById(inputId)?.value || '').trim();
+    if (!val) return showBox('S', `⚠️ 目前沒有可複製的${label}`, false);
+    try {
+      await navigator.clipboard.writeText(val);
+      showBox('S', `📋 已複製${label}到剪貼簿！`, true);
+    } catch (e) {
+      // iOS 舊版或非權限環境降級方案
+      const el = document.getElementById(inputId);
+      const prevType = el.type;
+      el.type = 'text';
+      el.select();
+      el.setSelectionRange(0, 99999);
+      document.execCommand('copy');
+      el.type = prevType;
+      showBox('S', `📋 已複製${label}到剪貼簿！`, true);
+    }
+  }
+
   async function saveLocalSettings() {
     const repo = document.getElementById('repoPath').value.trim();
     const token = document.getElementById('ghToken').value.trim();
     const secret = document.getElementById('configSecret').value.trim();
+    const stopMode = document.getElementById('stopMode').value || 'shortcut';
+    const stopShortcutName = document.getElementById('stopShortcutName').value.trim() || '停止巴士監控';
     if (!repo || !token) return showBox('S', '請完整填寫 Repo 與 GitHub Token', false);
 
     localStorage.setItem('gh_repo', repo);
     localStorage.setItem('gh_token', token);
+    localStorage.setItem('stop_mode', stopMode);
+    localStorage.setItem('stop_shortcut_name', stopShortcutName);
     if (secret) {
       localStorage.setItem('config_secret', secret);
     } else {
@@ -841,9 +902,14 @@
     const repo = localStorage.getItem('gh_repo') || 'wlai1037-lgtm/busapp';
     const token = localStorage.getItem('gh_token') || '';
     const secret = localStorage.getItem('config_secret') || '';
+    const stopMode = localStorage.getItem('stop_mode') || 'shortcut';
+    const stopShortcutName = localStorage.getItem('stop_shortcut_name') || '停止巴士監控';
     document.getElementById('repoPath').value = repo;
     document.getElementById('ghToken').value = token;
     document.getElementById('configSecret').value = secret;
+    document.getElementById('stopMode').value = stopMode;
+    document.getElementById('stopShortcutName').value = stopShortcutName;
+    toggleStopShortcutRow();
     updateSettingsBadges();
     updateAlarmLabelB();
 
@@ -1080,6 +1146,15 @@
       }
       if (cfg.weekdays_only !== undefined) document.getElementById('weekdaysOnly').value = String(cfg.weekdays_only);
       if (cfg.alarm_enabled !== undefined) document.getElementById('alarmEnabled').value = String(cfg.alarm_enabled);
+      if (cfg.stop_mode) {
+        document.getElementById('stopMode').value = cfg.stop_mode;
+        localStorage.setItem('stop_mode', cfg.stop_mode);
+        toggleStopShortcutRow();
+      }
+      if (cfg.stop_shortcut_name) {
+        document.getElementById('stopShortcutName').value = cfg.stop_shortcut_name;
+        localStorage.setItem('stop_shortcut_name', cfg.stop_shortcut_name);
+      }
 
       return { ok: true, encrypted: isEncrypted };
     } catch (e) {
@@ -1641,6 +1716,10 @@
 
     const weekdaysOnly = document.getElementById('weekdaysOnly').value === 'true';
     const alarmEnabled = document.getElementById('alarmEnabled').value === 'true';
+    const stopMode = document.getElementById('stopMode').value || 'shortcut';
+    const stopShortcutName = document.getElementById('stopShortcutName').value.trim() || '停止巴士監控';
+    localStorage.setItem('stop_mode', stopMode);
+    localStorage.setItem('stop_shortcut_name', stopShortcutName);
 
     const configObj = {
       alert_within_minutes: alertMins,
@@ -1649,6 +1728,8 @@
       duration_minutes: duration,
       weekdays_only: weekdaysOnly,
       alarm_enabled: alarmEnabled,
+      stop_mode: stopMode,
+      stop_shortcut_name: stopShortcutName,
       routes: panelRoutes.B
     };
 

@@ -31,3 +31,23 @@
 4. 切到 **「每日排程」** 分頁，按一次 **「儲存清單 B 設定到雲端」**，原本明文的 `config.json` 就會自動升級成 AES-256-GCM 加密格式。
 
 > 向後相容：在尚未設定 `CONFIG_SECRET` 前，既有明文 `config.json` 仍可正常運作不會中斷。
+
+---
+
+### 4. 設定「點 Bark 通知背景直停」iPhone 捷徑（完全免開 Safari）
+預設點擊 Bark 通知會直接觸發名為 **`停止巴士監控`** 的 iPhone 捷徑並傳入當次 `run_id`，只需建立以下 3 個動作：
+
+1. 在 iPhone 開啟「捷徑」App → 點右上角 **`+`** → 名稱改為 **`停止巴士監控`**。
+2. 加入動作 **「URL」**，內容填入：
+   ```
+   https://api.github.com/repos/wlai1037-lgtm/busapp/actions/runs/[捷徑輸入]/cancel
+   ```
+   （點輸入框上方的變數列插入 **「捷徑輸入（Shortcut Input）」**）
+3. 加入動作 **「取得 URL 內容」**，展開設定：
+   - **方法**：`POST`
+   - **標頭**：
+     - `Authorization`：`Bearer <你的 GitHub Token>`（可從網頁「⚙️ 雲端設定」按「📋 複製」貼上）
+     - `Accept`：`application/vnd.github+json`
+4. 加入動作 **「顯示通知」**：`✅ 已停止巴士雲端監控`。
+
+之後點 Bark 通知即可直接背景取消雲端追蹤，不再開啟 Safari 或出現 Safari／PWA Token 不同步問題。

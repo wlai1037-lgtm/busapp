@@ -4,6 +4,7 @@ import json
 import os
 import time
 from datetime import datetime, timezone
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import requests
@@ -25,6 +26,19 @@ def build_pages_base_url() -> str:
         owner, name = repo.split("/", 1)
         return f"https://{owner}.github.io/{name}/"
     return "https://wlai1037-lgtm.github.io/busapp/"
+
+
+def build_stop_url(stop_mode: str = "shortcut", stop_shortcut_name: str = "停止巴士監控") -> str:
+    run_id = os.getenv("GITHUB_RUN_ID", "").strip()
+    if stop_mode == "shortcut":
+        name = (stop_shortcut_name or "停止巴士監控").strip() or "停止巴士監控"
+        encoded_name = quote(name, safe="")
+        if run_id:
+            return f"shortcuts://run-shortcut?name={encoded_name}&input=text&text={quote(run_id, safe='')}"
+        return f"shortcuts://run-shortcut?name={encoded_name}"
+
+    base_url = build_pages_base_url()
+    return f"{base_url}?action=stop&run_id={run_id}" if run_id else f"{base_url}?action=stop"
 
 
 def decrypt_if_needed(obj, secret: str):
@@ -140,13 +154,19 @@ def get_merged_etas(item: dict) -> list:
     return combined[:3]
 
 
-def send_bark_update(title: str, body: str, notice_id: str, is_first_alert: bool, use_alarm: bool = False):
+def send_bark_update(
+    title: str,
+    body: str,
+    notice_id: str,
+    is_first_alert: bool,
+    use_alarm: bool = False,
+    stop_mode: str = "shortcut",
+    stop_shortcut_name: str = "停止巴士監控",
+):
     if not BARK_KEY:
         raise ValueError("未設定 BARK_KEY 環境變數")
 
-    run_id = os.getenv("GITHUB_RUN_ID", "").strip()
-    base_url = build_pages_base_url()
-    stop_url = f"{base_url}?action=stop&run_id={run_id}" if run_id else f"{base_url}?action=stop"
+    stop_url = build_stop_url(stop_mode=stop_mode, stop_shortcut_name=stop_shortcut_name)
 
     url = f"{BARK_SERVER}/{BARK_KEY}"
     payload = {
@@ -182,7 +202,10 @@ def clamp_int(raw_value, default: int, min_val: int, max_val: int) -> int:
 def main():
     override_routes = os.getenv("OVERRIDE_ROUTES_JSON", "").strip()
     if override_routes:
-        cfg = {}
+        try:
+            cfg = load_config()
+        except Exception:
+            cfg = {}
         raw_override = json.loads(override_routes)
         routes = decrypt_if_needed(raw_override, CONFIG_SECRET)
         if not isinstance(routes, list):
@@ -198,6 +221,11 @@ def main():
     if not routes:
         print("候選路線清單為空，結束執行。")
         return
+
+    stop_mode = str(cfg.get("stop_mode", "shortcut")).strip().lower()
+    if stop_mode not in ("shortcut", "web"):
+        stop_mode = "shortcut"
+    stop_shortcut_name = str(cfg.get("stop_shortcut_name", "停止巴士監控")).strip() or "停止巴士監控"
 
     override_alert = os.getenv("OVERRIDE_ALERT_MINS", "").strip()
     override_dur = os.getenv("OVERRIDE_DURATION_MINS", "").strip()
@@ -221,8 +249,9 @@ def main():
     max_iterations = int((duration_minutes * 60) / interval_sec) + 2
     notified_buses = set()
 
+    stop_label = "iPhone 捷徑背景直停" if stop_mode == "shortcut" else "網頁停止"
     print(
-        f"開始監控共 {len(routes)} 個項目（隱私模式：日誌已隱藏路線與站名），"
+        f"開始監控共 {len(routes)} 個項目（隱私模式：日誌已隱藏路線與站名｜停止方式：{stop_label}），"
         f"門檻 {alert_within} 分鐘，預計運行 {duration_minutes} 分鐘（每 {int(interval_sec)} 秒更新）"
     )
 
@@ -256,7 +285,15 @@ def main():
                             remark_str = f"（{e['remark']}）" if e["remark"] else ""
                             dest_str = f"往{dest_name}｜" if dest_name else ""
                             body = f"預計 {e['clock']} 到達｜{dest_str}{stop_name}{remark_str}"
-                            send_bark_update(title, body, notice_id, is_first, use_alarm=alarm_enabled)
+                            send_bark_update(
+                                title,
+                                body,
+                                notice_id,
+                                is_first,
+                                use_alarm=alarm_enabled,
+                                stop_mode=stop_mode,
+                                stop_shortcut_name=stop_shortcut_name,
+                            )
                             notified_buses.add(notice_id)
                             pushed = True
                             break
